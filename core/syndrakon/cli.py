@@ -64,6 +64,27 @@ def cmd_tools(s: Settings) -> int:
     return 0
 
 
+def cmd_malware(path: str) -> int:
+    from .defense.malware import analyze
+    data = Path(path).read_bytes()
+    res = analyze(data)
+    t = res["triage"]
+    print(f"Fichier   : {path} ({t['size']} o)")
+    print(f"Type      : {res['type']}")
+    print(f"SHA256    : {t['sha256']}")
+    print(f"Entropie  : {t['entropy']}")
+    print(f"Sévérité  : {t['severity'].name if hasattr(t['severity'], 'name') else t['severity']}")
+    if t["capabilities"]:
+        print(f"Capacités : {', '.join(t['capabilities'])}")
+    for key in ("pe", "pdf", "office"):
+        if key in res:
+            sub = {k: v for k, v in res[key].items()
+                   if k in ("is_dotnet", "suspicious_apis", "constructs", "packer_hint",
+                            "suspicious", "has_macros", "autoexec", "javascript")}
+            print(f"{key.upper():9s} : {sub}")
+    return 0
+
+
 def cmd_defense() -> int:
     from .defense import DetectionEngine
     eng = DetectionEngine()
@@ -188,6 +209,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("check")
     sub.add_parser("tools")
     sub.add_parser("defense")
+    pm = sub.add_parser("malware")
+    pm.add_argument("file")
     pch = sub.add_parser("challenge")
     pch.add_argument("target")
     pv = sub.add_parser("verify")
@@ -212,6 +235,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "defense":
         _hdr()
         return cmd_defense()
+    if args.cmd == "malware":
+        _hdr()
+        return cmd_malware(args.file)
 
     _hdr()
     s = Settings.load(args.config, profile=args.profile)

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "syndrakon-core"
-version = "0.6.0"
+version = "0.7.0"
 description = "SYNDRAKON — Unified Autonomous Offensive Intelligence (orchestration layer)"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -21,7 +21,9 @@ dependencies = [
 
 [project.optional-dependencies]
 neo4j = ["neo4j>=5.0"]
-dev = ["pytest>=8.0", "ruff>=0.4"]
+# Static malware-analysis parsers (optional; everything degrades gracefully).
+malware = ["pefile>=2024.8", "pypdf>=4.0", "olefile>=0.46"]
+dev = ["pytest>=8.0", "ruff>=0.4", "pefile>=2024.8", "pypdf>=4.0", "olefile>=0.46"]
 
 [project.scripts]
 syndrakon = "syndrakon.cli:main"

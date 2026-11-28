@@ -13,7 +13,18 @@ from .detections import (  # noqa: F401
 )
 from .hunt import HUNT_LIBRARY, Hunt, HuntResult, run_hunt  # noqa: F401
 from .incident import IncidentResponse  # noqa: F401
-from .malware import TriageReport, triage  # noqa: F401
+from .malware import (  # noqa: F401
+                      TriageReport,
+                      analyze,
+                      analyze_office,
+                      analyze_pdf,
+                      analyze_pe,
+                      analyze_powershell,
+                      analyze_processes,
+                      analyze_shellcode,
+                      triage,
+                      yargen,
+)
 from .models import IOC, Alert, Detection, Event, IncidentCase, IOCType, Phase  # noqa: F401
 from .phishing import PhishingReport, analyze_email  # noqa: F401
 from .purple import CoverageReport, PurpleLoop  # noqa: F401
