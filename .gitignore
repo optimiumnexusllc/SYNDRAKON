@@ -1,0 +1,27 @@
+# secrets & engagement data — NEVER commit
+.env
+config/syndrakon.yaml
+config/*.engagement.yaml
+runs/
+agent_runs/
+evidence/
+*.engagement
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# brand preview renders (generated)
+brand/*_preview.png
+dashboard/shot*.png
+
+# os / editor
+.DS_Store
+.idea/
+.vscode/
+*.log

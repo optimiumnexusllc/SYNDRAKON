@@ -1,0 +1,61 @@
+/* ============================================================================
+   SYNDRAKON — Design Tokens
+   Unified Autonomous Offensive Intelligence
+   ----------------------------------------------------------------------------
+   Single source of truth for the SYNDRAKON visual identity. Import this file
+   anywhere (dashboard, docs, reports) to stay on-brand.
+   ============================================================================ */
+
+:root {
+  /* --- Core neutrals: the "Obsidian" scale ------------------------------- */
+  --sdk-obsidian:   #080A0F;  /* app background (deepest)          */
+  --sdk-abyss:      #0E121B;  /* background layer 2                */
+  --sdk-carbon:     #141A26;  /* raised surface / cards            */
+  --sdk-slate:      #1C2433;  /* surface 2 / inputs                */
+  --sdk-steel:      #2A3446;  /* borders / dividers                */
+  --sdk-fog:        #8A97AD;  /* muted / tertiary text             */
+  --sdk-mist:       #B9C3D6;  /* secondary text                    */
+  --sdk-pearl:      #EAF0FA;  /* primary text                      */
+
+  /* --- Plasma: the signature accent triad -------------------------------- */
+  --sdk-cyan:       #22D3EE;  /* recon / info / primary action     */
+  --sdk-violet:     #8B5CF6;  /* orchestration / brand core        */
+  --sdk-magenta:    #EC4899;  /* exploitation / emphasis           */
+
+  /* Plasma gradient — the "Dragonfire" — use sparingly, for identity only  */
+  --sdk-plasma: linear-gradient(135deg, #22D3EE 0%, #8B5CF6 52%, #EC4899 100%);
+  --sdk-plasma-soft: linear-gradient(135deg, rgba(34,211,238,.18) 0%, rgba(139,92,246,.18) 52%, rgba(236,72,153,.18) 100%);
+
+  /* --- Severity scale (findings) ----------------------------------------- */
+  --sdk-critical:   #FF3B5C;
+  --sdk-high:       #FF8A3D;
+  --sdk-medium:     #F5C542;
+  --sdk-low:        #35D8A6;
+  --sdk-info:       #22D3EE;
+
+  /* --- Semantic states --------------------------------------------------- */
+  --sdk-success:    #35D8A6;
+  --sdk-warning:    #F5C542;
+  --sdk-danger:     #FF3B5C;
+
+  /* --- Agent-role colours (swarm visualisation) -------------------------- */
+  --sdk-planner:    #8B5CF6;  /* planner / main agent              */
+  --sdk-recon:      #22D3EE;  /* reconnaissance workers            */
+  --sdk-exploit:    #EC4899;  /* exploitation workers              */
+  --sdk-post:       #FF8A3D;  /* post-exploitation workers         */
+  --sdk-remediate:  #35D8A6;  /* remediation / CodeFix agent       */
+
+  /* --- Typography -------------------------------------------------------- */
+  --sdk-font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --sdk-font-body:    "Inter", "Segoe UI", system-ui, sans-serif;
+  --sdk-font-mono:    "JetBrains Mono", "SFMono-Regular", ui-monospace, monospace;
+
+  /* --- Radii / elevation / motion ---------------------------------------- */
+  --sdk-radius-sm: 8px;
+  --sdk-radius:    14px;
+  --sdk-radius-lg: 20px;
+  --sdk-shadow:    0 10px 40px -12px rgba(0,0,0,.65);
+  --sdk-glow-cyan:    0 0 0 1px rgba(34,211,238,.35), 0 0 24px -4px rgba(34,211,238,.5);
+  --sdk-glow-violet:  0 0 0 1px rgba(139,92,246,.35), 0 0 24px -4px rgba(139,92,246,.5);
+  --sdk-ease: cubic-bezier(.22,.61,.36,1);
+}

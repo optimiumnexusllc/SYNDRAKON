@@ -1,0 +1,44 @@
+SYNDRAKON — Unified Autonomous Offensive Intelligence
+Copyright 2026 OPTIMIUM NEXUS LLC
+
+The SYNDRAKON orchestration layer (the contents of this repository OUTSIDE the
+vendor/ directory — core/, dashboard/, brand/, config/, docs/, scripts/) is
+licensed under the Apache License, Version 2.0 (see LICENSE).
+
+================================================================================
+Vendored engines (git submodules under vendor/)
+================================================================================
+SYNDRAKON does not copy or re-implement these engines; it drives each one as a
+separate submodule over its own API/CLI. Each retains its own upstream licence
+and copyright:
+
+  vendor/pentagi   PentAGI    — vxcontrol/pentagi            (see upstream LICENSE)
+  vendor/strix     Strix      — usestrix/strix               Apache-2.0
+  vendor/redamon   RedAmon    — samugit83/redamon            MIT
+  vendor/artex     ARTEX      — jiwoochris/artex-global      AGPL-3.0
+  vendor/artemis   ARTEMIS    — Stanford-Trinity/ARTEMIS     (see upstream LICENSE)
+
+--------------------------------------------------------------------------------
+IMPORTANT — AGPL-3.0 (ARTEX)
+--------------------------------------------------------------------------------
+ARTEX is licensed under AGPL-3.0, a strong copyleft licence. Keeping it as a
+separate submodule invoked over its network API preserves separation between
+the Apache-2.0 orchestration layer and the AGPL work. However, if you create a
+COMBINED/derived work that incorporates ARTEX source, or if you offer such a
+combined work to users over a network, the AGPL's terms (including the
+obligation to offer corresponding source to those users) may apply to that
+combined work. Review AGPL-3.0 and obtain legal advice before distributing or
+operating a network service that merges ARTEX code with this platform.
+
+NOTE: the original Autumn-27/ARTEX repository was taken down by its author on
+8 October 2026. vendor/artex points to a surviving localized edition
+(jiwoochris/artex-global, AGPL-3.0, English, with an authorized-use framing).
+An alternative maintained fork is RuoJi6/ARTEX — to use it instead, change the
+artex row in scripts/bootstrap_optimiumnexus.sh. Verify the provenance and
+licence of any fork before use.
+
+================================================================================
+Usage
+================================================================================
+SYNDRAKON is intended for AUTHORIZED security testing only. See SECURITY.md and
+AUTHORIZATION.md. You are responsible for holding authorization for every target.

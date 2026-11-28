@@ -1,0 +1,48 @@
+# ============================================================================
+# SYNDRAKON — engagement & platform configuration (example)
+# Copy to config/syndrakon.yaml and edit. NEVER commit a real engagement file.
+# ============================================================================
+
+# --- Local model (open-weight, self-hosted). No engagement data leaves here. --
+model:
+  provider: vllm                       # "vllm" or "ollama"
+  model:    Qwen2.5-72B-Instruct
+  base_url: http://127.0.0.1:8000      # vLLM OpenAI server root (/v1 added auto)
+  api_key:  EMPTY                       # only if you launched vLLM with --api-key
+  temperature: 0.2
+  max_tokens: 2048
+  # Warm standby used automatically if the primary is unreachable:
+  fallback:
+    provider: ollama
+    model:    llama3.1:70b
+    base_url: http://127.0.0.1:11434
+
+# --- Authorization scope (THE guardrail). Empty scope => platform refuses. ----
+scope:
+  engagement_id: ENG-2026-0481
+  allow:
+    - acme-corp.example
+    - "*.acme-corp.example"
+    - 203.0.113.0/24
+  deny:                                 # exclusions always win over allow
+    - prod-pay.acme-corp.example
+
+# --- Human-in-the-loop approvals ---------------------------------------------
+approvals:
+  # Gate every action at or above this risk tier. Cannot be raised above
+  # MEDIUM (exploitation always gates). Allowed: SAFE | LOW | MEDIUM
+  auto_below: MEDIUM
+
+# --- Which engines to drive, and where each one listens ----------------------
+adapters:
+  enabled: [pentagi, strix, redamon, artex, artemis]
+  pentagi:
+    pentagi_url: http://127.0.0.1:8080
+  strix:
+    scan_mode: standard
+  redamon:
+    redamon_url: http://127.0.0.1:3000
+  artex:
+    artex_url: http://127.0.0.1:8787
+    workers: 3
+  artemis: {}

@@ -1,0 +1,27 @@
+<svg width="648" height="128" viewBox="0 0 648 128" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="SYNDRAKON">
+  <defs>
+    <linearGradient id="plasma" x1="18" y1="18" x2="102" y2="102" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22D3EE"/><stop offset="0.52" stop-color="#8B5CF6"/><stop offset="1" stop-color="#EC4899"/>
+    </linearGradient>
+    <linearGradient id="plasmaSoft" x1="18" y1="18" x2="102" y2="102" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22D3EE" stop-opacity="0.16"/><stop offset="0.52" stop-color="#8B5CF6" stop-opacity="0.16"/><stop offset="1" stop-color="#EC4899" stop-opacity="0.16"/>
+    </linearGradient>
+    <linearGradient id="wordPlasma" x1="150" y1="0" x2="520" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#EAF0FA"/><stop offset="1" stop-color="#B9C3D6"/>
+    </linearGradient>
+  </defs>
+
+  <!-- mark -->
+  <g transform="translate(4,4)">
+    <polygon points="112,60 86,105 34,105 8,60 34,15 86,15" fill="url(#plasmaSoft)" stroke="#2A3446" stroke-width="2"/>
+    <polygon points="112,60 86,105 34,105 8,60 34,15 86,15" fill="none" stroke="url(#plasma)" stroke-width="2" stroke-opacity="0.55"/>
+    <path d="M83 37 C 58 29, 45 48, 60 60 C 75 72, 62 91, 37 83" fill="none" stroke="url(#plasma)" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="78" y="31" width="13" height="13" rx="2.5" transform="rotate(45 84.5 37.5)" fill="#22D3EE"/>
+    <circle cx="60" cy="60" r="5.5" fill="#0E121B" stroke="url(#plasma)" stroke-width="3"/>
+    <circle cx="86" cy="15" r="3.2" fill="#EC4899"/><circle cx="34" cy="105" r="3.2" fill="#22D3EE"/><circle cx="8" cy="60" r="3.2" fill="#8B5CF6"/>
+  </g>
+
+  <!-- wordmark -->
+  <text x="150" y="62" font-family="Space Grotesk, Segoe UI, system-ui, sans-serif" font-size="42" font-weight="700" letter-spacing="6" fill="url(#wordPlasma)">SYNDRAKON</text>
+  <text x="152" y="90" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12" letter-spacing="3.4" fill="#8A97AD">UNIFIED AUTONOMOUS OFFENSIVE INTELLIGENCE</text>
+</svg>

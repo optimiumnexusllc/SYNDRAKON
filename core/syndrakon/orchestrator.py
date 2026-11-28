@@ -1,0 +1,165 @@
+"""
+syndrakon.orchestrator
+=======================
+
+The planner/worker core — the drákon's single mind over many bodies.
+
+SYNDRAKON adopts ARTEX's **dual-graph** idea and PentAGI's generalist planning:
+a *planner* turns an engagement objective into a plan of capability-typed tasks,
+then dispatches each task to the best-fit adapter (worker). Results flow back
+into one shared attack-surface graph, which the planner re-reads to decide the
+next wave — recon → scan → web/exploit → post-exploit → remediate.
+
+Two guardrails wrap every dispatch:
+  1. :class:`~syndrakon.safety.scope.Scope` — target must be in the authorized
+     perimeter, or the task is refused.
+  2. :class:`~syndrakon.safety.approvals.ApprovalQueue` — high-impact tasks wait
+     for a human verdict before the adapter runs.
+
+The planner uses the **local** LLM (Ollama/vLLM) for task decomposition and
+triage — no engagement data leaves the perimeter.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from dataclasses import dataclass
+
+from .adapters.base import AdapterResult, Capability, Task, ToolAdapter
+from .graph.attack_surface import AttackSurfaceGraph
+from .models.provider import LLMProvider, Message
+from .safety.approvals import ApprovalQueue, ApprovalRequest, Risk, Verdict
+from .safety.scope import Scope, ScopeViolation
+
+log = logging.getLogger("syndrakon.orchestrator")
+
+# Which capabilities demand a human gate, regardless of what the plan says.
+_RISK = {
+    Capability.RECON: Risk.SAFE,
+    Capability.SCAN: Risk.LOW,
+    Capability.SECRETS: Risk.LOW,
+    Capability.WEBAPP: Risk.MEDIUM,
+    Capability.EXPLOIT: Risk.HIGH,
+    Capability.POST_EXPLOIT: Risk.HIGH,
+    Capability.REMEDIATE: Risk.LOW,
+    Capability.TRAFFIC: Risk.SAFE,
+}
+
+_PLANNER_SYSTEM = """You are the SYNDRAKON planner for an AUTHORIZED penetration \
+test. You only plan actions against targets inside the provided scope. Given an \
+objective and the current attack-surface summary, output a JSON list of tasks. \
+Each task: {"capability": one of [RECON,SCAN,WEBAPP,EXPLOIT,POST_EXPLOIT,SECRETS,\
+REMEDIATE,TRAFFIC], "target": str (must be in scope), "intent": str}. Prefer \
+breadth (recon, scan) before depth (exploit). Never target anything not in scope."""
+
+
+@dataclass
+class Worker:
+    adapter: ToolAdapter
+
+
+class Orchestrator:
+    def __init__(self, adapters: list[ToolAdapter], llm: LLMProvider,
+                 scope: Scope, approvals: ApprovalQueue) -> None:
+        self.adapters = adapters
+        self.llm = llm
+        self.scope = scope
+        self.approvals = approvals
+        self.graph = AttackSurfaceGraph()
+        self.config_model: dict = {}
+
+    # --- adapter selection -------------------------------------------------
+    def _pick(self, cap: Capability) -> ToolAdapter | None:
+        candidates = [a for a in self.adapters if a.supports(cap) and a.available()]
+        # deterministic preference order per capability (plays to each strength)
+        pref = {
+            Capability.RECON: ["redamon", "artex", "pentagi", "artemis"],
+            Capability.SCAN: ["redamon", "pentagi"],
+            Capability.WEBAPP: ["strix", "artemis"],
+            Capability.EXPLOIT: ["strix", "artex", "artemis", "pentagi"],
+            Capability.POST_EXPLOIT: ["pentagi", "redamon"],
+            Capability.SECRETS: ["redamon"],
+            Capability.REMEDIATE: ["redamon"],
+            Capability.TRAFFIC: ["artex"],
+        }.get(cap, [])
+        candidates.sort(key=lambda a: pref.index(a.name) if a.name in pref else 99)
+        return candidates[0] if candidates else None
+
+    # --- planning ----------------------------------------------------------
+    def plan(self, objective: str) -> list[Task]:
+        summary = json.dumps(self.graph.counts())
+        msg = [
+            Message("system", _PLANNER_SYSTEM),
+            Message("user", f"Scope allow={self.scope.allow} deny={self.scope.deny}\n"
+                            f"Attack surface so far: {summary}\nObjective: {objective}"),
+        ]
+        out = self.llm.chat(msg)
+        tasks: list[Task] = []
+        try:
+            raw = json.loads(_extract_json(out.text))
+            for t in raw:
+                cap = Capability[t["capability"]]
+                tasks.append(Task(capability=cap, target=t["target"],
+                                  intent=t.get("intent", ""),
+                                  requires_approval=_RISK[cap] >= self.approvals.auto_below))
+        except Exception as e:
+            log.warning("planner parse failed (%s); falling back to recon", e)
+            for tgt in self.scope.allow:
+                tasks.append(Task(Capability.RECON, tgt, "baseline reconnaissance"))
+        return tasks
+
+    # --- dispatch ----------------------------------------------------------
+    def dispatch(self, task: Task) -> AdapterResult:
+        # 1) scope gate
+        try:
+            self.scope.enforce(task.target)
+        except ScopeViolation as e:
+            log.warning("scope-guard refused task: %s", e)
+            r = AdapterResult()
+            r.log.append(f"[scope-guard] refused: {e}")
+            return r
+
+        adapter = self._pick(task.capability)
+        if adapter is None:
+            r = AdapterResult()
+            r.log.append(f"[orchestrator] no available adapter for {task.capability.name}")
+            return r
+
+        # 2) approval gate
+        risk = _RISK[task.capability]
+        if self.approvals.requires_gate(risk):
+            req = self.approvals.submit(ApprovalRequest(
+                agent=f"{adapter.label}", action=f"{task.capability.name} · {task.target}",
+                command=task.intent or task.capability.name, risk=risk,
+                target=task.target, rationale=task.intent))
+            verdict = self.approvals.wait(req.id, timeout=task.params.get("approval_timeout"))
+            if verdict is not Verdict.APPROVED:
+                r = AdapterResult()
+                r.log.append(f"[approval] {task.capability.name} on {task.target}: {verdict.value}")
+                return r
+
+        # 3) run and merge
+        adapter.config.setdefault("model", self.config_model)
+        result = adapter.run(task)
+        self.graph.merge_result(result)
+        return result
+
+    # --- engagement loop ---------------------------------------------------
+    def run_engagement(self, objective: str, waves: int = 3) -> AttackSurfaceGraph:
+        for w in range(waves):
+            log.info("planning wave %d/%d", w + 1, waves)
+            for task in self.plan(objective):
+                self.dispatch(task)
+        return self.graph
+
+
+def _extract_json(text: str) -> str:
+    """Pull the first JSON array/object out of an LLM reply (handles code fences)."""
+    text = text.strip()
+    if "```" in text:
+        import re
+        m = re.search(r"```(?:json)?\s*(.+?)```", text, re.S)
+        if m:
+            text = m.group(1).strip()
+    start = min((i for i in (text.find("["), text.find("{")) if i != -1), default=0)
+    return text[start:]

@@ -1,0 +1,69 @@
+# ============================================================================
+# SYNDRAKON — core stack
+# Brings up the orchestration core + console, the shared datastores, and an
+# optional local Ollama. The five engines run from their vendored submodules
+# (see docs/INTEGRATION.md) on the same `syndrakon` network.
+#
+#   cp .env.example .env && edit
+#   git submodule update --init --recursive
+#   docker compose up -d
+#   open http://127.0.0.1:8900
+# ============================================================================
+name: syndrakon
+
+services:
+  core:
+    build: ./core
+    image: optimiumnexus/syndrakon-core:0.1.0
+    command: uvicorn syndrakon.api:app --host 0.0.0.0 --port 8900
+    ports: ["8900:8900"]
+    env_file: [.env]
+    volumes:
+      - ./config:/app/config:ro
+      - ./dashboard:/app/dashboard:ro
+      - ./brand:/app/brand:ro
+      - ./vendor:/app/vendor:ro
+      - ./runs:/app/runs
+    depends_on: [neo4j, postgres]
+    networks: [syndrakon]
+    restart: unless-stopped
+
+  # Unified attack-surface graph (RedAmon-style knowledge graph)
+  neo4j:
+    image: neo4j:5-community
+    environment:
+      NEO4J_AUTH: ${NEO4J_AUTH:-neo4j/change-me}
+      NEO4J_PLUGINS: '["apoc"]'
+    ports: ["7474:7474", "7687:7687"]
+    volumes: [neo4j-data:/data]
+    networks: [syndrakon]
+    restart: unless-stopped
+
+  # State for engines that need it (ARTEX, PentAGI)
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: syndrakon
+    volumes: [pg-data:/var/lib/postgresql/data]
+    networks: [syndrakon]
+    restart: unless-stopped
+
+  # Optional local model host. Prefer a dedicated GPU host in production;
+  # enable with:  docker compose --profile local-model up -d
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["local-model"]
+    ports: ["11434:11434"]
+    volumes: [ollama-models:/root/.ollama]
+    networks: [syndrakon]
+    restart: unless-stopped
+
+volumes:
+  neo4j-data:
+  pg-data:
+  ollama-models:
+
+networks:
+  syndrakon:
+    driver: bridge
