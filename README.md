@@ -6,7 +6,7 @@
 <i>Plateforme agentique unifiée de pentest autonome — auto-hébergée, modèle local d'abord.</i></p>
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/status-v0.3.0%20·%20alpha-8B5CF6">
+  <img alt="status" src="https://img.shields.io/badge/status-v0.4.0%20·%20alpha-8B5CF6">
   <img alt="license" src="https://img.shields.io/badge/core-Apache--2.0-22D3EE">
   <img alt="models" src="https://img.shields.io/badge/models-Ollama%20·%20vLLM-EC4899">
   <img alt="self-hosted" src="https://img.shields.io/badge/self--hosted-100%25-35D8A6">
@@ -52,6 +52,14 @@ sont fusionnés dans le graphe de surface d'attaque unifié.
 - **Versions épinglées** — `vendor/ENGINES.lock` fige chaque moteur amont à un commit précis (builds reproductibles).
 - **Garde-fous** — `scope-guard` (hôte/wildcard/CIDR) + file d'approbation humaine.
 - **Console** temps réel (thème « obsidienne + plasma »).
+
+### 🛡️ Volet défensif (purple team)
+
+SYNDRAKON intègre un sous-système **blue team** pour fermer la boucle attaque → défense :
+
+- **Tier 1 (fondations)** — SIEM minimal + moteur de détection (règles mappées **MITRE ATT&CK**, dont celles qui repèrent les techniques des moteurs offensifs), réponse à incident **PICERL**, threat intelligence (IOC), analyse de phishing. `syndrakon defense`.
+- **Tier 2** *(à venir)* — gestion de vulnérabilités, détection-as-code (Sigma), threat hunting, triage malware.
+- **Tier 3** *(à venir)* — bouclage purple : chaque technique offensive génère et **valide** sa détection, avec rapport de couverture.
 
 ---
 

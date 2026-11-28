@@ -14,7 +14,7 @@ name: syndrakon
 services:
   core:
     build: ./core
-    image: optimiumnexus/syndrakon-core:0.3.0
+    image: optimiumnexus/syndrakon-core:0.4.0
     command: uvicorn syndrakon.api:app --host 0.0.0.0 --port 8900
     ports: ["8900:8900"]
     env_file: [.env]

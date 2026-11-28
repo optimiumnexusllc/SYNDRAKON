@@ -64,6 +64,17 @@ def cmd_tools(s: Settings) -> int:
     return 0
 
 
+def cmd_defense() -> int:
+    from .defense import DetectionEngine
+    eng = DetectionEngine()
+    print("Posture défensive (blue team) — tier 1\n")
+    print(f"Détections chargées : {len(eng.detections)}")
+    print(f"Couverture ATT&CK   : {', '.join(sorted(eng.coverage())) or '—'}\n")
+    for d in eng.detections:
+        print(f"   [{d.severity.name:8s}] {d.technique:10s} {d.name}")
+    return 0
+
+
 def _report_dir(s: Settings) -> Path:
     return Path("runs") / s.scope.engagement_id
 
@@ -125,6 +136,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check")
     sub.add_parser("tools")
+    sub.add_parser("defense")
     pr = sub.add_parser("run")
     pr.add_argument("--objective", required=True)
     pr.add_argument("--waves", type=int, default=3)
@@ -141,6 +153,9 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_serve(args.host, args.port)
     if args.cmd == "mcp":
         return cmd_mcp(args.config, args.profile)
+    if args.cmd == "defense":
+        _hdr()
+        return cmd_defense()
 
     _hdr()
     s = Settings.load(args.config, profile=args.profile)
