@@ -12,6 +12,16 @@ from .detections import (  # noqa: F401
                          sigma_to_detection,
 )
 from .hunt import HUNT_LIBRARY, Hunt, HuntResult, run_hunt  # noqa: F401
+from .hunting import (  # noqa: F401
+                      analyze_auth_log,
+                      analyze_beacons,
+                      hunt_at_scale,
+                      hunt_empire,
+                      hunt_execution,
+                      hunt_linux,
+                      hunt_sigma,
+                      hunt_windows,
+)
 from .incident import IncidentResponse  # noqa: F401
 from .malware import (  # noqa: F401
                       TriageReport,
