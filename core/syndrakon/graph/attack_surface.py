@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..adapters.base import Asset, Finding
+from ..adapters.base import Asset, Finding, Severity
 
 
 @dataclass
@@ -25,13 +25,44 @@ class Edge:
     rel: str  # e.g. "runs", "exposes", "affects", "grants"
 
 
+@dataclass
+class AccessEdge:
+    """A reachability/privilege step an attacker can take between two assets."""
+    src: str
+    dst: str
+    severity: Severity = Severity.MEDIUM   # difficulty/impact of taking the step
+    via_finding: str | None = None         # the finding that enables it
+    rel: str = "reaches"
+
+
 class AttackSurfaceGraph:
     def __init__(self) -> None:
         self.assets: dict[str, Asset] = {}
         self.findings: dict[str, Finding] = {}
         self.edges: list[Edge] = []
+        self.access_edges: list[AccessEdge] = []
         self._by_value: dict[tuple[str, str], str] = {}  # (kind, value) → id
         self._finding_keys: dict[tuple[str, str], str] = {}  # correlation key → finding id
+
+    # --- attack-path modelling --------------------------------------------
+    def mark(self, asset_id: str, **attrs) -> None:
+        """Tag an asset, e.g. mark(id, crown_jewel=True) or mark(id, entry=True)."""
+        self.assets[asset_id].attrs.update(attrs)
+
+    def add_access(self, src_id: str, dst_id: str, *, severity: Severity = Severity.MEDIUM,
+                   via: str | None = None, rel: str = "reaches") -> None:
+        self.access_edges.append(AccessEdge(src_id, dst_id, severity, via, rel))
+
+    def entries(self) -> list[str]:
+        """Entry points: assets tagged entry=True, else internet-facing hosts."""
+        tagged = [i for i, a in self.assets.items() if a.attrs.get("entry")]
+        if tagged:
+            return tagged
+        return [i for i, a in self.assets.items()
+                if a.kind == "host" and a.attrs.get("exposed", True)]
+
+    def crown_jewels(self) -> list[str]:
+        return [i for i, a in self.assets.items() if a.attrs.get("crown_jewel")]
 
     # --- ingestion (with dedup) -------------------------------------------
     def add_asset(self, asset: Asset) -> str:

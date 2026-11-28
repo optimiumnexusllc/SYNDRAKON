@@ -30,6 +30,7 @@ from .graph.attack_surface import AttackSurfaceGraph
 from .models.provider import LLMProvider, Message
 from .safety.approvals import ApprovalQueue, ApprovalRequest, Risk, Verdict
 from .safety.audit import AuditLog
+from .safety.ownership import OwnershipVerifier
 from .safety.scope import Scope, ScopeViolation
 from .tools.registry import ToolRegistry
 
@@ -61,14 +62,22 @@ class Worker:
 
 
 class Orchestrator:
+    #: capabilities that send payloads / act on the target (need ownership proof)
+    INTRUSIVE = (Capability.SCAN | Capability.WEBAPP | Capability.EXPLOIT |
+                 Capability.POST_EXPLOIT)
+
     def __init__(self, adapters: list[ToolAdapter], llm: LLMProvider,
                  scope: Scope, approvals: ApprovalQueue,
-                 audit: AuditLog | None = None) -> None:
+                 audit: AuditLog | None = None,
+                 ownership: "OwnershipVerifier | None" = None,
+                 require_ownership_proof: bool = False) -> None:
         self.adapters = adapters
         self.llm = llm
         self.scope = scope
         self.approvals = approvals
         self.audit = audit or AuditLog()
+        self.ownership = ownership
+        self.require_ownership_proof = require_ownership_proof
         self.graph = AttackSurfaceGraph()
         self.config_model: dict = {}
         self.tools = ToolRegistry({a.name for a in adapters})
@@ -126,6 +135,16 @@ class Orchestrator:
             r.log.append(f"[scope-guard] refused: {e}")
             return r
         self.audit.record("scope.allowed", target=task.target, capability=cap)
+
+        # 1b) proof-of-ownership gate for intrusive capabilities
+        if (self.require_ownership_proof and (task.capability & self.INTRUSIVE)
+                and not (self.ownership and self.ownership.is_verified(task.target))):
+            self.audit.record("ownership.unverified", target=task.target, capability=cap)
+            log.warning("ownership not proven for intrusive task on %s", task.target)
+            r = AdapterResult()
+            r.log.append(f"[ownership] refused {cap}: target not proven owned "
+                         f"(syndrakon challenge {task.target})")
+            return r
 
         adapter = self._pick(task.capability)
         if adapter is None:

@@ -79,6 +79,42 @@ def _report_dir(s: Settings) -> Path:
     return Path("runs") / s.scope.engagement_id
 
 
+def _ownership(s: Settings):
+    from .safety.ownership import OwnershipVerifier
+    return OwnershipVerifier(store_path=str(_report_dir(s) / "ownership.json"))
+
+
+def cmd_challenge(s: Settings, target: str) -> int:
+    from .safety.ownership import TOKEN_PREFIX, WELL_KNOWN, _host_of
+    v = _ownership(s)
+    token = v.challenge(target)
+    host = _host_of(target)
+    print(f"Preuve de propriété requise pour : {host}\n")
+    print("Choisissez UNE méthode, puis lancez : syndrakon verify "
+          f"{target} --method dns|http\n")
+    print(f"  DNS  — ajoutez cet enregistrement TXT sur {host} :")
+    print(f"         {TOKEN_PREFIX}{token}\n")
+    print(f"  HTTP — publiez ce contenu à https://{host}{WELL_KNOWN} :")
+    print(f"         {token}")
+    return 0
+
+
+def cmd_verify(s: Settings, target: str, method: str) -> int:
+    from .safety.ownership import OwnershipError, _host_of
+    v = _ownership(s)
+    if v.token_for(target) is None:
+        print(f"Aucun défi émis. Lancez d'abord : syndrakon challenge {target}")
+        return 2
+    try:
+        ok = v.verify_dns(target) if method == "dns" else v.verify_http(target)
+    except OwnershipError as e:
+        print(f"Vérification impossible : {e}")
+        return 2
+    print(f"{_host_of(target)} : {'✓ propriété prouvée' if ok else '✗ jeton introuvable'} "
+          f"(via {method})")
+    return 0 if ok else 1
+
+
 def cmd_run(s: Settings, objective: str, waves: int) -> int:
     if not s.scope.allow:
         print("Refusing to run: empty scope.", file=sys.stderr)
@@ -87,7 +123,21 @@ def cmd_run(s: Settings, objective: str, waves: int) -> int:
     d = _report_dir(s)
     d.mkdir(parents=True, exist_ok=True)
     audit = AuditLog(d / "audit.jsonl")
-    orch = Orchestrator(s.adapters, s.provider, s.scope, s.approvals, audit=audit)
+    ownership = None
+    if s.require_ownership_proof:
+        ownership = _ownership(s)
+        for tgt in s.scope.allow:
+            for method in ("verify_http", "verify_dns"):
+                try:
+                    if getattr(ownership, method)(tgt):
+                        break
+                except Exception:
+                    continue
+        verified = [t for t in s.scope.allow if ownership.is_verified(t)]
+        print(f"Preuve de propriété : {len(verified)}/{len(s.scope.allow)} cibles vérifiées")
+    orch = Orchestrator(s.adapters, s.provider, s.scope, s.approvals, audit=audit,
+                        ownership=ownership,
+                        require_ownership_proof=s.require_ownership_proof)
     orch.config_model = {"base_url": s.model_cfg.get("base_url"), "name": s.model_cfg.get("model")}
     print(f"Objective: {objective}\nTargets  : {s.scope.allow}\n")
     graph = orch.run_engagement(objective, waves=waves)
@@ -95,16 +145,17 @@ def cmd_run(s: Settings, objective: str, waves: int) -> int:
     # persist report
     (d / "report.md").write_text(reporting.render(graph, s.scope, "md"), encoding="utf-8")
     (d / "report.json").write_text(reporting.render(graph, s.scope, "json"), encoding="utf-8")
+    (d / "report.sarif").write_text(reporting.render(graph, s.scope, "sarif"), encoding="utf-8")
     print(f"\nDone. assets={c['assets']} findings={c['findings']} severity={c['severity']}")
     print(f"Report : {d/'report.md'}")
     return 0
 
 
 def cmd_report(s: Settings, fmt: str) -> int:
-    f = _report_dir(s) / ("report.json" if fmt == "json" else "report.md")
+    ext = {"json": "json", "sarif": "sarif"}.get(fmt, "md")
+    f = _report_dir(s) / f"report.{ext}"
     if not f.exists():
         # fall back to the most recent report anywhere under runs/
-        ext = "json" if fmt == "json" else "md"
         cands = (sorted(Path("runs").glob(f"*/report.{ext}"),
                         key=lambda p: p.stat().st_mtime, reverse=True)
                  if Path("runs").exists() else [])
@@ -137,11 +188,16 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("check")
     sub.add_parser("tools")
     sub.add_parser("defense")
+    pch = sub.add_parser("challenge")
+    pch.add_argument("target")
+    pv = sub.add_parser("verify")
+    pv.add_argument("target")
+    pv.add_argument("--method", choices=["dns", "http"], default="http")
     pr = sub.add_parser("run")
     pr.add_argument("--objective", required=True)
     pr.add_argument("--waves", type=int, default=3)
     prep = sub.add_parser("report")
-    prep.add_argument("--format", choices=["md", "json"], default="md")
+    prep.add_argument("--format", choices=["md", "json", "sarif"], default="md")
     ps = sub.add_parser("serve")
     ps.add_argument("--host", default="127.0.0.1")
     ps.add_argument("--port", type=int, default=8900)
@@ -164,6 +220,8 @@ def main(argv: list[str] | None = None) -> int:
         "tools": lambda: cmd_tools(s),
         "run": lambda: cmd_run(s, args.objective, args.waves),
         "report": lambda: cmd_report(s, args.format),
+        "challenge": lambda: cmd_challenge(s, args.target),
+        "verify": lambda: cmd_verify(s, args.target, args.method),
     }[args.cmd]()
 
 

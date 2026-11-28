@@ -49,6 +49,8 @@ class Settings:
         auto_below = Risk[floor] if floor in Risk.__members__ else Risk.MEDIUM
         auto_below = max(Risk.SAFE, min(auto_below, Risk.MEDIUM))
         self.approvals = ApprovalQueue(auto_below=auto_below)
+        safety = data.get("safety", {})
+        self.require_ownership_proof = bool(safety.get("require_ownership_proof", False))
         self.adapters: list[ToolAdapter] = self._build_adapters(data.get("adapters", {}))
 
     def _build_adapters(self, cfg: dict) -> list[ToolAdapter]:

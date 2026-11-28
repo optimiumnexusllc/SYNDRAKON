@@ -58,6 +58,8 @@ class ApprovalRequest:
     rationale: str = ""
     id: str = field(default_factory=lambda: f"apr-{uuid.uuid4().hex[:8]}")
     verdict: Verdict = Verdict.PENDING
+    required: int = 1                               # distinct approvers needed
+    approvers: list[str] = field(default_factory=list)
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     decided_at: datetime | None = None
     decided_by: str | None = None
@@ -84,6 +86,8 @@ class ApprovalQueue:
             req.decided_at = datetime.now(UTC)
             self._notify(req)
             return req
+        # CRITICAL actions need a second, distinct approver (four-eyes).
+        req.required = 2 if req.risk >= Risk.CRITICAL else 1
         with self._lock:
             self._items[req.id] = req
             self._events[req.id] = threading.Event()
@@ -95,7 +99,18 @@ class ApprovalQueue:
             req = self._items.get(req_id)
             if not req or req.verdict is not Verdict.PENDING:
                 return
-            req.verdict = verdict
+            if verdict in (Verdict.DENIED, Verdict.SUSPENDED):
+                # a single deny/suspend is final
+                req.verdict = verdict
+            elif verdict is Verdict.APPROVED:
+                if by not in req.approvers:
+                    req.approvers.append(by)
+                if len(set(req.approvers)) < req.required:
+                    self._notify(req)                     # still pending: needs more
+                    return
+                req.verdict = Verdict.APPROVED
+            else:
+                return
             req.decided_by = by
             req.decided_at = datetime.now(UTC)
             self._events[req_id].set()

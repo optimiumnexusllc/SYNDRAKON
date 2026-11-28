@@ -37,6 +37,13 @@ approvals:
   # MEDIUM (exploitation always gates). Allowed: SAFE | LOW | MEDIUM
   auto_below: MEDIUM
 
+# --- Extra safety ------------------------------------------------------------
+safety:
+  # Require proof-of-ownership (DNS TXT or HTTP file) before any intrusive
+  # action (scan/web/exploit/post-exploit). Use: syndrakon challenge <target>
+  # then syndrakon verify <target> --method dns|http.
+  require_ownership_proof: false
+
 # --- Which engines to drive, and where each one listens ----------------------
 adapters:
   enabled: [drake, talon, augur, wraith, oracle]
