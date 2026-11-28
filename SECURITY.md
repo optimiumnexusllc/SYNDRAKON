@@ -26,7 +26,7 @@ un test autorisé sert aussi un attaquant. Ce document fixe les règles non nég
 
 ## 3. Déploiement sûr
 
-- Réseau dédié/segmenté, jamais exposé à l'Internet public (1 465 consoles ARTEX étaient
+- Réseau dédié/segmenté, jamais exposé à l'Internet public (1 465 consoles de ce type étaient
   exposées publiquement en nov. 2026 — ne reproduisez pas cette erreur).
 - Dépôts **privés** (c'est le choix par défaut du bootstrap).
 - Secrets hors du dépôt : `.env` et `config/syndrakon.yaml` sont `.gitignore`.

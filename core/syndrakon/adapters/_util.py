@@ -10,7 +10,7 @@ VENDOR_ROOT = Path(os.environ.get("SYNDRAKON_VENDOR", "vendor")).resolve()
 
 
 def vendored(name: str) -> Path:
-    """Path to a vendored submodule, e.g. vendored('strix')."""
+    """Path to a vendored submodule, e.g. vendored('talon')."""
     return VENDOR_ROOT / name
 
 

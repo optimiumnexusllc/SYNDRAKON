@@ -1,30 +1,30 @@
-# SYNDRAKON vendors the five upstream engines as submodules pointing at the
-# private mirrors in the OPTIMIUM NEXUS org (created by scripts/bootstrap_optimiumnexus.sh).
-# Each keeps its own upstream history and licence; SYNDRAKON only orchestrates them.
+# SYNDRAKON vendors its five engines as submodules pointing at the private mirrors
+# in the OPTIMIUM NEXUS org (created by scripts/bootstrap_optimiumnexus.sh).
+# Underlying third-party components and licences: see THIRD_PARTY_LICENSES.md.
 # HTTPS URLs work with the gh credential helper; switch to SSH with:
-#   git submodule set-url vendor/<name> git@github.com:optimiumnexusllc/<repo>.git
+#   git submodule set-url vendor/<engine> git@github.com:optimiumnexusllc/<repo>.git
 
-[submodule "vendor/pentagi"]
-	path = vendor/pentagi
-	url = https://github.com/optimiumnexusllc/syndrakon-pentagi.git
+[submodule "vendor/drake"]
+	path = vendor/drake
+	url = https://github.com/optimiumnexusllc/syndrakon-engine-drake.git
 	branch = main
 
-[submodule "vendor/strix"]
-	path = vendor/strix
-	url = https://github.com/optimiumnexusllc/syndrakon-strix.git
+[submodule "vendor/talon"]
+	path = vendor/talon
+	url = https://github.com/optimiumnexusllc/syndrakon-engine-talon.git
 	branch = main
 
-[submodule "vendor/redamon"]
-	path = vendor/redamon
-	url = https://github.com/optimiumnexusllc/syndrakon-redamon.git
+[submodule "vendor/augur"]
+	path = vendor/augur
+	url = https://github.com/optimiumnexusllc/syndrakon-engine-augur.git
 	branch = main
 
-[submodule "vendor/artex"]
-	path = vendor/artex
-	url = https://github.com/optimiumnexusllc/syndrakon-artex.git
+[submodule "vendor/wraith"]
+	path = vendor/wraith
+	url = https://github.com/optimiumnexusllc/syndrakon-engine-wraith.git
 	branch = main
 
-[submodule "vendor/artemis"]
-	path = vendor/artemis
-	url = https://github.com/optimiumnexusllc/syndrakon-artemis.git
+[submodule "vendor/oracle"]
+	path = vendor/oracle
+	url = https://github.com/optimiumnexusllc/syndrakon-engine-oracle.git
 	branch = main

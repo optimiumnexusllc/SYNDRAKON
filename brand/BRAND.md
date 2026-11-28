@@ -9,7 +9,7 @@
 
 **SYNDRAKON** — du grec *syn-* (« ensemble, convergence ») + *drákon* (« dragon / serpent vigilant »).
 
-- **syn-** : la fusion de cinq frameworks offensifs (PentAGI, Strix, RedAmon, ARTEX, ARTEMIS) en une seule plateforme.
+- **syn-** : la fusion de cinq frameworks offensifs (DRAKE, TALON, AUGUR, WRAITH, ORACLE) en une seule plateforme.
 - **drákon** : l'essaim d'agents autonomes — multi-têtes, adaptatif, vigilant, qui garde le périmètre autorisé.
 
 Prononciation : *sin-DRA-kon*. Toujours en capitales dans le wordmark (`SYNDRAKON`), casse normale dans le texte courant.

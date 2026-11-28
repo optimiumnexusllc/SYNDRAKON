@@ -35,14 +35,14 @@ approvals:
 
 # --- Which engines to drive, and where each one listens ----------------------
 adapters:
-  enabled: [pentagi, strix, redamon, artex, artemis]
-  pentagi:
-    pentagi_url: http://127.0.0.1:8080
-  strix:
+  enabled: [drake, talon, augur, wraith, oracle]
+  drake:
+    drake_url: http://127.0.0.1:8080
+  talon:
     scan_mode: standard
-  redamon:
-    redamon_url: http://127.0.0.1:3000
-  artex:
-    artex_url: http://127.0.0.1:8787
+  augur:
+    augur_url: http://127.0.0.1:3000
+  wraith:
+    wraith_url: http://127.0.0.1:8787
     workers: 3
-  artemis: {}
+  oracle: {}

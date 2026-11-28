@@ -4,12 +4,14 @@
 # ----------------------------------------------------------------------------
 # Creates the private repositories in the OPTIMIUM NEXUS org and populates them:
 #
-#   optimiumnexusllc/syndrakon-pentagi   <- mirror of vxcontrol/pentagi
-#   optimiumnexusllc/syndrakon-strix     <- mirror of usestrix/strix
-#   optimiumnexusllc/syndrakon-redamon   <- mirror of samugit83/redamon
-#   optimiumnexusllc/syndrakon-artex     <- mirror of jiwoochris/artex-global
-#   optimiumnexusllc/syndrakon-artemis   <- mirror of Stanford-Trinity/ARTEMIS
-#   optimiumnexusllc/SYNDRAKON           <- this platform (submodules -> mirrors)
+#   optimiumnexusllc/syndrakon-engine-drake    (DRAKE engine mirror)
+#   optimiumnexusllc/syndrakon-engine-talon    (TALON engine mirror)
+#   optimiumnexusllc/syndrakon-engine-augur    (AUGUR engine mirror)
+#   optimiumnexusllc/syndrakon-engine-wraith   (WRAITH engine mirror)
+#   optimiumnexusllc/syndrakon-engine-oracle   (ORACLE engine mirror)
+#   optimiumnexusllc/SYNDRAKON                 (this platform; submodules -> mirrors)
+#
+# Upstream sources for each engine are listed below and in THIRD_PARTY_LICENSES.md.
 #
 # Run from the SYNDRAKON/ repository root, on a machine where `gh` is logged in
 # as a member of the org with repo-creation rights:
@@ -30,15 +32,16 @@ DO_MIRRORS=1
 DO_PLATFORM=1
 DRY=0
 
-# name|upstream_url|description
+# engine_codename|upstream_source_url|description
+# Upstream source is needed only to seed the private mirror. See THIRD_PARTY_LICENSES.md.
 UPSTREAMS=(
-  "pentagi|https://github.com/vxcontrol/pentagi.git|Mirror of PentAGI (vxcontrol) — generalist self-hosted autonomous pentest harness. Vendored by SYNDRAKON."
-  "strix|https://github.com/usestrix/strix.git|Mirror of Strix (usestrix, Apache-2.0) — web/API AI pentester with validated PoCs. Vendored by SYNDRAKON."
-  "redamon|https://github.com/samugit83/redamon.git|Mirror of RedAmon (samugit83, MIT) — recon→exploit→remediation with CypherFix PRs. Vendored by SYNDRAKON."
-  # Original Autumn-27/ARTEX was removed 2026-10-08. Using the English global edition.
-  # Alternative maintained fork: https://github.com/RuoJi6/ARTEX.git
-  "artex|https://github.com/jiwoochris/artex-global.git|Mirror of ARTEX global edition (AGPL-3.0; original Autumn-27/ARTEX was removed). Vendored by SYNDRAKON."
-  "artemis|https://github.com/Stanford-Trinity/ARTEMIS.git|Mirror of ARTEMIS (Stanford Trinity) — human-level depth research harness. Vendored by SYNDRAKON."
+  "drake|https://github.com/vxcontrol/pentagi.git|SYNDRAKON DRAKE engine — private mirror. Authorized use only."
+  "talon|https://github.com/usestrix/strix.git|SYNDRAKON TALON engine — private mirror. Authorized use only."
+  "augur|https://github.com/samugit83/redamon.git|SYNDRAKON AUGUR engine — private mirror. Authorized use only."
+  # WRAITH upstream: original was removed 2026-10-08; using a maintained edition.
+  # Alternative: https://github.com/RuoJi6/ARTEX.git  (AGPL-3.0 — see THIRD_PARTY_LICENSES.md)
+  "wraith|https://github.com/jiwoochris/artex-global.git|SYNDRAKON WRAITH engine — private mirror (AGPL-3.0). Authorized use only."
+  "oracle|https://github.com/Stanford-Trinity/ARTEMIS.git|SYNDRAKON ORACLE engine — private mirror. Authorized use only."
 )
 
 c(){ printf '\033[%sm%s\033[0m\n' "$1" "$2"; }
@@ -96,7 +99,7 @@ if [ $DO_MIRRORS = 1 ]; then
   TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
   for row in "${UPSTREAMS[@]}"; do
     IFS='|' read -r name up desc <<<"$row"
-    repo="$PREFIX-$name"
+    repo="$PREFIX-engine-$name"
     info "mirroring $up  ->  $ORG/$repo"
     ensure_repo "$repo" "$desc"
     # bare clone copies heads+tags only (NOT refs/pull/* which GitHub rejects)
@@ -118,7 +121,7 @@ if [ $DO_PLATFORM = 1 ]; then
   for row in "${UPSTREAMS[@]}"; do
     IFS='|' read -r name up desc <<<"$row"
     run "git submodule add --quiet -b main \
-         'https://github.com/$ORG/$PREFIX-$name.git' 'vendor/$name' || true"
+         'https://github.com/$ORG/$PREFIX-engine-$name.git' 'vendor/$name' || true"
   done
 
   run "git add -A"

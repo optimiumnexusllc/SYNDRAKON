@@ -12,22 +12,23 @@ from pathlib import Path
 
 import yaml
 
-from .adapters.artemis import ArtemisAdapter
-from .adapters.artex import ArtexAdapter
+from .adapters.augur import AugurEngine
 from .adapters.base import ToolAdapter
-from .adapters.pentagi import PentAGIAdapter
-from .adapters.redamon import RedAmonAdapter
-from .adapters.strix import StrixAdapter
+from .adapters.drake import DrakeEngine
+from .adapters.oracle import OracleEngine
+from .adapters.talon import TalonEngine
+from .adapters.wraith import WraithEngine
 from .models.provider import LLMProvider, build_provider
 from .safety.approvals import ApprovalQueue, Risk
 from .safety.scope import Scope
 
+# SYNDRAKON engines (white-label codenames). Order = default load order.
 ADAPTERS: dict[str, type[ToolAdapter]] = {
-    "pentagi": PentAGIAdapter,
-    "strix": StrixAdapter,
-    "redamon": RedAmonAdapter,
-    "artex": ArtexAdapter,
-    "artemis": ArtemisAdapter,
+    "drake": DrakeEngine,
+    "talon": TalonEngine,
+    "augur": AugurEngine,
+    "wraith": WraithEngine,
+    "oracle": OracleEngine,
 }
 
 

@@ -14,7 +14,7 @@ name: syndrakon
 services:
   core:
     build: ./core
-    image: optimiumnexus/syndrakon-core:0.1.0
+    image: optimiumnexus/syndrakon-core:0.2.0
     command: uvicorn syndrakon.api:app --host 0.0.0.0 --port 8900
     ports: ["8900:8900"]
     env_file: [.env]
@@ -28,7 +28,7 @@ services:
     networks: [syndrakon]
     restart: unless-stopped
 
-  # Unified attack-surface graph (RedAmon-style knowledge graph)
+  # Unified attack-surface graph (knowledge graph)
   neo4j:
     image: neo4j:5-community
     environment:
@@ -39,7 +39,7 @@ services:
     networks: [syndrakon]
     restart: unless-stopped
 
-  # State for engines that need it (ARTEX, PentAGI)
+  # State for engines that need persistence
   postgres:
     image: postgres:16-alpine
     environment:

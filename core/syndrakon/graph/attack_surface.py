@@ -4,8 +4,8 @@ syndrakon.graph.attack_surface
 
 The unified attack-surface graph — the single source of truth every agent reads
 before it acts. It merges what each engine discovers into one deduplicated
-graph, inspired by RedAmon's Neo4j knowledge graph and ARTEX's dual-graph model
-(per-task exploration anchored to a shared asset graph).
+graph: a knowledge graph combined with a dual-graph model (per-task exploration
+anchored to a shared asset graph).
 
 This reference implementation is an in-memory graph with a stable JSON shape the
 dashboard consumes directly. A Neo4j-backed store can be dropped in behind the

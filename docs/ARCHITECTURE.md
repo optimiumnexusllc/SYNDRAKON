@@ -18,9 +18,9 @@ dans un graphe unique.
 
 ## Modèle dual-graph
 
-Repris d'ARTEX : un graphe d'**exploration par tâche** ancré à un graphe d'**assets partagé**
-(implémenté façon RedAmon/Neo4j). Les workers peuvent consulter les transcripts des autres
-branches pour éviter le travail en double.
+Le moteur **WRAITH** apporte le modèle dual-graph : un graphe d'**exploration par tâche** ancré
+à un graphe d'**assets partagé** (persistable sur Neo4j). Les workers peuvent consulter les
+transcripts des autres branches pour éviter le travail en double.
 
 ## Composants (`core/syndrakon/`)
 
@@ -39,14 +39,14 @@ branches pour éviter le travail en double.
 
 | Capacité | Préférence d'adaptateur |
 |---|---|
-| RECON | RedAmon → ARTEX → PentAGI → ARTEMIS |
-| SCAN | RedAmon → PentAGI |
-| WEBAPP | Strix → ARTEMIS |
-| EXPLOIT | Strix → ARTEX → ARTEMIS → PentAGI |
-| POST_EXPLOIT | PentAGI → RedAmon |
-| SECRETS | RedAmon |
-| REMEDIATE | RedAmon (CypherFix → PR) |
-| TRAFFIC | ARTEX |
+| RECON | AUGUR → WRAITH → DRAKE → ORACLE |
+| SCAN | AUGUR → DRAKE |
+| WEBAPP | TALON → ORACLE |
+| EXPLOIT | TALON → WRAITH → ORACLE → DRAKE |
+| POST_EXPLOIT | DRAKE → AUGUR |
+| SECRETS | AUGUR |
+| REMEDIATE | AUGUR (auto-remédiation → PR) |
+| TRAFFIC | WRAITH |
 
 ## Extensibilité
 

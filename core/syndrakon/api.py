@@ -44,10 +44,10 @@ def status() -> dict:
                   "usage": vars(prov.total_usage)},
         "scope": {"allow": settings.scope.allow, "deny": settings.scope.deny,
                   "violations": len(settings.scope.violations)},
-        "adapters": [{"name": a.name, "label": a.label,
-                      "available": _safe(a.available),
-                      "capabilities": a.capabilities.name or "",
-                      "upstream": a.upstream} for a in settings.adapters],
+        "engines": [{"name": a.name, "label": a.label,
+                     "available": _safe(a.available),
+                     "capabilities": a.capabilities.name or ""}
+                    for a in settings.adapters],
     }
 
 

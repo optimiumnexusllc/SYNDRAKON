@@ -4,7 +4,7 @@ syndrakon.orchestrator
 
 The planner/worker core — the drákon's single mind over many bodies.
 
-SYNDRAKON adopts ARTEX's **dual-graph** idea and PentAGI's generalist planning:
+SYNDRAKON uses a **dual-graph** model with generalist planning:
 a *planner* turns an engagement objective into a plan of capability-typed tasks,
 then dispatches each task to the best-fit adapter (worker). Results flow back
 into one shared attack-surface graph, which the planner re-reads to decide the
@@ -30,6 +30,7 @@ from .graph.attack_surface import AttackSurfaceGraph
 from .models.provider import LLMProvider, Message
 from .safety.approvals import ApprovalQueue, ApprovalRequest, Risk, Verdict
 from .safety.scope import Scope, ScopeViolation
+from .tools.registry import ToolRegistry
 
 log = logging.getLogger("syndrakon.orchestrator")
 
@@ -67,20 +68,21 @@ class Orchestrator:
         self.approvals = approvals
         self.graph = AttackSurfaceGraph()
         self.config_model: dict = {}
+        self.tools = ToolRegistry({a.name for a in adapters})
 
     # --- adapter selection -------------------------------------------------
     def _pick(self, cap: Capability) -> ToolAdapter | None:
         candidates = [a for a in self.adapters if a.supports(cap) and a.available()]
         # deterministic preference order per capability (plays to each strength)
         pref = {
-            Capability.RECON: ["redamon", "artex", "pentagi", "artemis"],
-            Capability.SCAN: ["redamon", "pentagi"],
-            Capability.WEBAPP: ["strix", "artemis"],
-            Capability.EXPLOIT: ["strix", "artex", "artemis", "pentagi"],
-            Capability.POST_EXPLOIT: ["pentagi", "redamon"],
-            Capability.SECRETS: ["redamon"],
-            Capability.REMEDIATE: ["redamon"],
-            Capability.TRAFFIC: ["artex"],
+            Capability.RECON: ["augur", "wraith", "drake", "oracle"],
+            Capability.SCAN: ["augur", "drake"],
+            Capability.WEBAPP: ["talon", "oracle"],
+            Capability.EXPLOIT: ["talon", "wraith", "oracle", "drake"],
+            Capability.POST_EXPLOIT: ["drake", "augur"],
+            Capability.SECRETS: ["augur"],
+            Capability.REMEDIATE: ["augur"],
+            Capability.TRAFFIC: ["wraith"],
         }.get(cap, [])
         candidates.sort(key=lambda a: pref.index(a.name) if a.name in pref else 99)
         return candidates[0] if candidates else None

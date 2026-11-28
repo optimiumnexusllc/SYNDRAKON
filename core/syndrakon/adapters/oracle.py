@@ -1,14 +1,10 @@
 """
-ARTEMIS adapter — human-level depth on real-world engagements.
+ORACLE engine — human-level depth on hard targets.
 
-Upstream: https://github.com/Stanford-Trinity/ARTEMIS (Stanford Trinity)
-Strength merged into SYNDRAKON: ARTEMIS is the research harness that, in a
-December 2025 real-world study, matched or beat most human penetration testers
-on vulnerability discovery. SYNDRAKON uses it as the "deep tester" — dispatched
-when a target needs careful, context-specific reasoning rather than breadth.
-
-ARTEMIS is a Python agent harness. This adapter runs it as a module against a
-single target with the engagement's local model and parses its report.
+ORACLE is SYNDRAKON's deep tester: dispatched when a target needs careful,
+context-specific reasoning rather than breadth. It runs as a local Python
+harness against a single target with the engagement's local model and produces
+a structured report the platform ingests.
 """
 from __future__ import annotations
 
@@ -23,30 +19,28 @@ _SEV = {"critical": Severity.CRITICAL, "high": Severity.HIGH,
         "medium": Severity.MEDIUM, "low": Severity.LOW, "info": Severity.INFO}
 
 
-class ArtemisAdapter(ToolAdapter):
-    name = "artemis"
-    label = "ARTEMIS"
-    upstream = "https://github.com/Stanford-Trinity/ARTEMIS"
+class OracleEngine(ToolAdapter):
+    name = "oracle"
+    label = "ORACLE"
     capabilities = Capability.RECON | Capability.WEBAPP | Capability.EXPLOIT
 
     def available(self) -> bool:
-        return (vendored("artemis") / "pyproject.toml").exists() or \
-               (vendored("artemis") / "setup.py").exists()
+        base = vendored("oracle")
+        return (base / "pyproject.toml").exists() or (base / "setup.py").exists()
 
     def run(self, task: Task) -> AdapterResult:
         res = AdapterResult()
-        out_dir = Path("runs") / f"artemis-{task.id}"
+        out_dir = Path("runs") / f"oracle-{task.id}"
         out_dir.mkdir(parents=True, exist_ok=True)
         m = self.config.get("model", {})
-        cmd = ["python", "-m", "artemis.run",
+        cmd = ["python", "-m", "oracle.run",
                "--target", task.target,
                "--objective", task.intent or "find and validate vulnerabilities",
                "--model-base-url", m.get("base_url", "http://127.0.0.1:8000/v1"),
                "--model", m.get("name", "local"),
                "--output", str(out_dir)]
-        res.log.append(f"[artemis] $ {' '.join(cmd)}")
-        code, out = run_cmd(cmd, cwd=vendored("artemis"),
-                            timeout=task.params.get("timeout", 10800))
+        res.log.append(f"[oracle] $ {' '.join(cmd)}")
+        code, out = run_cmd(cmd, cwd=vendored("oracle"), timeout=task.params.get("timeout", 10800))
         res.log.extend(out.splitlines()[-40:])
         report = out_dir / "report.json"
         if report.exists():
@@ -61,8 +55,7 @@ class ArtemisAdapter(ToolAdapter):
                 target=f.get("location", ""), source=self.label,
                 cvss=f.get("cvss"), cwe=f.get("cwe"),
                 evidence=f.get("reasoning", "")[:4000],
-                status=(FindingStatus.VALIDATED if f.get("verified")
-                        else FindingStatus.VALIDATING)))
+                status=(FindingStatus.VALIDATED if f.get("verified") else FindingStatus.VALIDATING)))
         for a in data.get("attack_surface", []):
             res.assets.append(Asset(kind=a.get("kind", "endpoint"),
                                     value=a.get("value", ""), source=self.label))

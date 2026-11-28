@@ -67,5 +67,5 @@ nécessaire (un 70B non quantifié ≈ 2×35–40 Go ; quantifié AWQ/GGUF, nett
 syndrakon check    # affiche provider, modèle, et "healthy=True/False"
 ```
 
-Les adaptateurs qui lancent leurs propres appels LLM (Strix, ARTEMIS, ARTEX, RedAmon) reçoivent
+Les adaptateurs qui lancent leurs propres appels LLM (TALON, ORACLE, WRAITH, AUGUR) reçoivent
 automatiquement l'endpoint local OpenAI-compatible via leur configuration.

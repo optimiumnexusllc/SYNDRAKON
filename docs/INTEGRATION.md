@@ -1,53 +1,51 @@
 # Intégration des moteurs
 
-Chaque moteur tourne depuis son sous-module (`vendor/<name>`) et expose une API/CLI que
-l'adaptateur SYNDRAKON pilote. Voici comment chacun se branche.
+Chaque moteur SYNDRAKON tourne depuis son sous-module (`vendor/<engine>`) et expose une
+API/CLI que l'adaptateur correspondant pilote. SYNDRAKON ne recode pas les moteurs : il les
+orchestre derrière le contrat `ToolAdapter` et normalise leurs résultats (assets/findings) dans
+le graphe unifié.
 
-> Après `git clone --recurse-submodules`, initialisez les moteurs qui ont leur propre stack.
+> Après `git clone --recurse-submodules`, initialisez chaque moteur selon le README de son
+> sous-module. Les composants tiers et leurs licences sont listés dans
+> [`../THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md).
 
-## PentAGI (`vendor/pentagi`) — REST/GraphQL :8080
-Stack Docker propre. Lancez sa compose, puis renseignez `adapters.pentagi.pentagi_url`.
-Rôle : engagement réseau généraliste, post-exploitation, pivot. Supporte les LLM locaux.
+## Contrat d'adaptateur
 
-## Strix (`vendor/strix`) — CLI `strix-agent`, sandbox Docker
-```bash
-pipx install strix-agent    # ou: pip install -e vendor/strix
-export STRIX_LLM="openai/local"; export OPENAI_BASE_URL="http://127.0.0.1:8000/v1"; export LLM_API_KEY="EMPTY"
+Un moteur est intégré via une classe `ToolAdapter` (`core/syndrakon/adapters/<engine>.py`) qui
+déclare ses `capabilities`, implémente `available()` (santé) et `run(task)` (exécution +
+normalisation). L'orchestrateur choisit automatiquement le moteur le plus fort et disponible
+par capacité.
+
+## Moteurs
+
+| Moteur | Transport | Port défaut | Capacités | Clé(s) de config |
+|---|---|---|---|---|
+| **DRAKE**  | REST        | `8080` | recon · scan · exploit · post-exploit | `drake.drake_url` |
+| **TALON**  | CLI + sandbox | —    | web/API · exploit · recon             | `talon.scan_mode` |
+| **AUGUR**  | REST / MCP  | `3000` | recon · scan · secrets · post-exploit · remédiation | `augur.augur_url` |
+| **WRAITH** | REST        | `8787` | recon · exploit · capture de trafic   | `wraith.wraith_url`, `wraith.workers` |
+| **ORACLE** | module Python | —    | recon · web · exploit                 | `oracle` |
+
+Chaque moteur reçoit automatiquement l'endpoint du **modèle local** (OpenAI-compatible) via sa
+configuration — aucune donnée d'engagement ne sort du périmètre.
+
+## Activer / désactiver un moteur
+
+Dans `config/syndrakon.yaml` :
+
+```yaml
+adapters:
+  enabled: [drake, talon, augur, wraith, oracle]   # retirez-en pour les désactiver
+  wraith:
+    workers: 3
 ```
-L'adaptateur appelle `strix --target … --scan-mode …` et lit `agent_runs/<run>/findings.json`.
-Rôle : apps web/API, PoC validés.
 
-## RedAmon (`vendor/redamon`) — REST/MCP :3000
-```bash
-cd vendor/redamon && ./redamon.sh install        # (+ --gvm pour OpenVAS)
-```
-Configurez les fournisseurs de modèles dans son UI (`:3000/settings`) vers l'endpoint local.
-L'adaptateur poste sur `/api/operations` (recon, scan, secret-hunt, post-exploit, cypherfix).
-Rôle : recon→remédiation, graphe Neo4j, secrets, PR de correctifs. **MCP** dans les deux sens.
+> **Note licence :** le moteur **WRAITH** repose sur un composant **AGPL-3.0**. Pour un produit
+> 100 % propriétaire sans obligation AGPL, retirez `wraith` de `enabled` et de `vendor/` — ses
+> capacités dual-graph / capture de trafic sont approchées par DRAKE + AUGUR. Voir
+> `THIRD_PARTY_LICENSES.md`.
 
-## ARTEX (`vendor/artex`, AGPL-3.0) — console :8787
-```bash
-cd vendor/artex && ./install.sh    # ou docker compose (Postgres + image artex)
-# .env : POSTGRES_PASSWORD, provider OpenAI-compatible -> http://127.0.0.1:8000/v1
-```
-L'adaptateur poste sur `/api/tasks` (objective, target, workers, capture_traffic).
-Rôle : dual-graph planner/workers, capture intégrale du trafic. **Attention licence AGPL (NOTICE).**
-Fork par défaut : `jiwoochris/artex-global`. Fork alternatif maintenu : `RuoJi6/ARTEX`
-(changez la ligne `artex` dans `scripts/bootstrap_optimiumnexus.sh` pour l'utiliser).
+## Ajouter un moteur
 
-## ARTEMIS (`vendor/artemis`) — harnais Python
-```bash
-pip install -e vendor/artemis
-```
-L'adaptateur lance `python -m artemis.run --target … --model-base-url http://127.0.0.1:8000/v1`.
-Rôle : testeur approfondi, raisonnement contextuel « niveau humain ».
-
----
-
-## Note d'implémentation
-
-Les chemins d'API/CLI ci-dessus sont les **points d'intégration** : SYNDRAKON v0.1.0 fournit
-le contrat d'adaptateur, la normalisation assets/findings, le graphe unifié, les garde-fous et
-la console. L'amorçage concret de chaque moteur (endpoints exacts, formats de sortie) peut varier
-selon la version amont — chaque adaptateur isole ces détails dans son module, à ajuster une fois
-les sous-modules clonés et les versions figées.
+Écrivez un `ToolAdapter` (déclarez `capabilities`, implémentez `available()` et `run()`),
+enregistrez-le dans `config.ADAPTERS`, ajoutez son sous-module sous `vendor/<engine>`.

@@ -105,12 +105,10 @@ class AdapterResult:
 class ToolAdapter(abc.ABC):
     """One adapter per vendored engine."""
 
-    #: machine name, e.g. "strix"
+    #: machine name, e.g. "talon"
     name: str = "base"
-    #: human label, e.g. "Strix"
+    #: human label, e.g. "TALON"
     label: str = "Base"
-    #: which upstream repo this wraps (filled by subclasses)
-    upstream: str = ""
     #: capabilities this engine contributes
     capabilities: Capability = Capability(0)
 

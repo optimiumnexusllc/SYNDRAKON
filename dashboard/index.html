@@ -212,7 +212,7 @@ tbody tr:hover{background:rgba(28,36,51,.5)}
     </nav>
 
     <div class="foot">
-      <b>v0.1.0 · syndrakon-core</b><br>
+      <b>v0.2.0 · syndrakon-core</b><br>
       5 adaptateurs chargés<br>
       <span style="color:var(--low)">● </span>Modèle local connecté
     </div>
@@ -261,7 +261,7 @@ tbody tr:hover{background:rgba(28,36,51,.5)}
       <!-- graph + swarm -->
       <div class="row r-2">
         <div class="card">
-          <div class="hd"><h3>Graphe de surface d'attaque</h3><span class="tag">source unifiée · Neo4j + ScopeSentry</span></div>
+          <div class="hd"><h3>Graphe de surface d'attaque</h3><span class="tag">source unifiée · graphe d'actifs</span></div>
           <div class="bd">
             <div class="graphwrap"><canvas id="graph"></canvas></div>
             <div class="legend">
@@ -280,17 +280,17 @@ tbody tr:hover{background:rgba(28,36,51,.5)}
             <div class="agent"><div class="role" style="background:rgba(139,92,246,.15);color:var(--planner)">⬡</div>
               <div class="meta"><div class="nm">Planner <span class="bdot run"></span></div><div class="st">orchestre 6 branches · dual-graph</div></div></div>
             <div class="agent"><div class="role" style="background:rgba(34,211,238,.13);color:var(--recon)">◎</div>
-              <div class="meta"><div class="nm">Recon-1 <span class="bdot run"></span></div><div class="st">[ARTEMIS] amass + httpx → 23 sous-dom.</div></div></div>
+              <div class="meta"><div class="nm">Recon-1 <span class="bdot run"></span></div><div class="st">[ORACLE] amass + httpx → 23 sous-dom.</div></div></div>
             <div class="agent"><div class="role" style="background:rgba(34,211,238,.13);color:var(--recon)">◎</div>
-              <div class="meta"><div class="nm">Recon-2 <span class="bdot run"></span></div><div class="st">[RedAmon] nuclei · 185k règles</div></div></div>
+              <div class="meta"><div class="nm">Recon-2 <span class="bdot run"></span></div><div class="st">[AUGUR] nuclei · 185k règles</div></div></div>
             <div class="agent"><div class="role" style="background:rgba(236,72,153,.13);color:var(--exploit)">⚔</div>
-              <div class="meta"><div class="nm">Exploit-1 <span class="bdot wait"></span></div><div class="st">[Strix] attend approbation · sqli</div></div></div>
+              <div class="meta"><div class="nm">Exploit-1 <span class="bdot wait"></span></div><div class="st">[TALON] attend approbation · sqli</div></div></div>
             <div class="agent"><div class="role" style="background:rgba(236,72,153,.13);color:var(--exploit)">⚔</div>
-              <div class="meta"><div class="nm">Exploit-2 <span class="bdot run"></span></div><div class="st">[ARTEX] valide PoC · CVE-2026-3312</div></div></div>
+              <div class="meta"><div class="nm">Exploit-2 <span class="bdot run"></span></div><div class="st">[WRAITH] valide PoC · CVE-2026-3312</div></div></div>
             <div class="agent"><div class="role" style="background:rgba(255,138,61,.13);color:var(--post)">⌖</div>
-              <div class="meta"><div class="nm">Post-1 <span class="bdot wait"></span></div><div class="st">[PentAGI] attend approbation · pivot</div></div></div>
+              <div class="meta"><div class="nm">Post-1 <span class="bdot wait"></span></div><div class="st">[DRAKE] attend approbation · pivot</div></div></div>
             <div class="agent"><div class="role" style="background:rgba(53,216,166,.13);color:var(--remediate)">✚</div>
-              <div class="meta"><div class="nm">CodeFix <span class="bdot idle"></span></div><div class="st">[RedAmon] prêt · ouvre PR correctifs</div></div></div>
+              <div class="meta"><div class="nm">CodeFix <span class="bdot idle"></span></div><div class="st">[AUGUR] prêt · ouvre PR correctifs</div></div></div>
           </div>
         </div>
       </div>
@@ -304,17 +304,17 @@ tbody tr:hover{background:rgba(28,36,51,.5)}
               <thead><tr><th>Sév.</th><th>Vulnérabilité</th><th>Cible</th><th>Source</th><th>CVSS</th><th>Statut</th></tr></thead>
               <tbody>
                 <tr><td><span class="sev sev-c"><span class="b" style="background:var(--critical)"></span>CRIT</span></td>
-                  <td>Injection SQL authentifiée → RCE</td><td class="mono">api.acme-corp.example/v2/orders</td><td class="src">ARTEX</td><td class="cvss sev-c">9.8</td><td><span class="badge val">validé · PoC</span></td></tr>
+                  <td>Injection SQL authentifiée → RCE</td><td class="mono">api.acme-corp.example/v2/orders</td><td class="src">WRAITH</td><td class="cvss sev-c">9.8</td><td><span class="badge val">validé · PoC</span></td></tr>
                 <tr><td><span class="sev sev-c"><span class="b" style="background:var(--critical)"></span>CRIT</span></td>
-                  <td>Désérialisation non sûre</td><td class="mono">portal.acme-corp.example</td><td class="src">Strix</td><td class="cvss sev-c">9.1</td><td><span class="badge val">validé · PoC</span></td></tr>
+                  <td>Désérialisation non sûre</td><td class="mono">portal.acme-corp.example</td><td class="src">TALON</td><td class="cvss sev-c">9.1</td><td><span class="badge val">validé · PoC</span></td></tr>
                 <tr><td><span class="sev sev-c"><span class="b" style="background:var(--critical)"></span>CRIT</span></td>
-                  <td>Clé AWS exposée (dépôt public)</td><td class="mono">github.com/acme/legacy-sync</td><td class="src">RedAmon</td><td class="cvss sev-c">9.4</td><td><span class="badge val">validé</span></td></tr>
+                  <td>Clé AWS exposée (dépôt public)</td><td class="mono">github.com/acme/legacy-sync</td><td class="src">AUGUR</td><td class="cvss sev-c">9.4</td><td><span class="badge val">validé</span></td></tr>
                 <tr><td><span class="sev sev-h"><span class="b" style="background:var(--high)"></span>HIGH</span></td>
-                  <td>SSRF → métadonnées cloud</td><td class="mono">img.acme-corp.example/resize</td><td class="src">ARTEMIS</td><td class="cvss sev-h">8.6</td><td><span class="badge poc">en validation</span></td></tr>
+                  <td>SSRF → métadonnées cloud</td><td class="mono">img.acme-corp.example/resize</td><td class="src">ORACLE</td><td class="cvss sev-h">8.6</td><td><span class="badge poc">en validation</span></td></tr>
                 <tr><td><span class="sev sev-h"><span class="b" style="background:var(--high)"></span>HIGH</span></td>
-                  <td>IDOR sur facturation</td><td class="mono">api.acme-corp.example/v2/invoices</td><td class="src">Strix</td><td class="cvss sev-h">7.7</td><td><span class="badge val">validé</span></td></tr>
+                  <td>IDOR sur facturation</td><td class="mono">api.acme-corp.example/v2/invoices</td><td class="src">TALON</td><td class="cvss sev-h">7.7</td><td><span class="badge val">validé</span></td></tr>
                 <tr><td><span class="sev sev-m"><span class="b" style="background:var(--medium)"></span>MED</span></td>
-                  <td>En-têtes de sécurité manquants</td><td class="mono">*.acme-corp.example</td><td class="src">RedAmon</td><td class="cvss sev-m">5.3</td><td><span class="badge">ouvert</span></td></tr>
+                  <td>En-têtes de sécurité manquants</td><td class="mono">*.acme-corp.example</td><td class="src">AUGUR</td><td class="cvss sev-m">5.3</td><td><span class="badge">ouvert</span></td></tr>
               </tbody>
             </table>
           </div>
@@ -325,7 +325,7 @@ tbody tr:hover{background:rgba(28,36,51,.5)}
           <div class="bd appr" id="apprList">
             <div class="item" data-appr>
               <div class="ti">Exploit-1 · exécuter l'exploitation SQLi</div>
-              <div class="rk">Agent : Strix · impact : écriture BD possible · risque : moyen</div>
+              <div class="rk">Agent : TALON · impact : écriture BD possible · risque : moyen</div>
               <div class="cmd">sqlmap -u "https://api.acme-corp.example/v2/orders?id=1" --batch --risk 2 --dump -T users</div>
               <div class="btns"><button class="btn ok" onclick="resolve(this,'approuvé')">Approuver</button>
               <button class="btn" onclick="resolve(this,'suspendu')">Suspendre</button>
@@ -333,7 +333,7 @@ tbody tr:hover{background:rgba(28,36,51,.5)}
             </div>
             <div class="item" data-appr>
               <div class="ti">Post-1 · pivot réseau interne</div>
-              <div class="rk">Agent : PentAGI · impact : mouvement latéral · risque : élevé</div>
+              <div class="rk">Agent : DRAKE · impact : mouvement latéral · risque : élevé</div>
               <div class="cmd">chisel client 203.0.113.17:8443 R:socks # via hôte compromis</div>
               <div class="btns"><button class="btn ok" onclick="resolve(this,'approuvé')">Approuver</button>
               <button class="btn" onclick="resolve(this,'suspendu')">Suspendre</button>
@@ -341,7 +341,7 @@ tbody tr:hover{background:rgba(28,36,51,.5)}
             </div>
             <div class="item" data-appr>
               <div class="ti">CodeFix · ouvrir une PR de remédiation</div>
-              <div class="rk">Agent : RedAmon · impact : dépôt client · risque : faible</div>
+              <div class="rk">Agent : AUGUR · impact : dépôt client · risque : faible</div>
               <div class="cmd">gh pr create --repo acme/portal --title "fix: unsafe deserialization"</div>
               <div class="btns"><button class="btn ok" onclick="resolve(this,'approuvé')">Approuver</button>
               <button class="btn" onclick="resolve(this,'suspendu')">Suspendre</button>
@@ -349,7 +349,7 @@ tbody tr:hover{background:rgba(28,36,51,.5)}
             </div>
             <div class="item" data-appr>
               <div class="ti">Recon-2 · scan OpenVAS complet /24</div>
-              <div class="rk">Agent : RedAmon · impact : bruit réseau · risque : faible</div>
+              <div class="rk">Agent : AUGUR · impact : bruit réseau · risque : faible</div>
               <div class="cmd">gvm-cli --scan 203.0.113.0/24 --profile full-and-fast</div>
               <div class="btns"><button class="btn ok" onclick="resolve(this,'approuvé')">Approuver</button>
               <button class="btn" onclick="resolve(this,'suspendu')">Suspendre</button>
@@ -362,7 +362,7 @@ tbody tr:hover{background:rgba(28,36,51,.5)}
       <!-- terminal + model -->
       <div class="row r-2b">
         <div class="card">
-          <div class="hd"><h3>Flux d'opérations · trafic enregistré</h3><span class="tag">mitmproxy · tout tracé</span></div>
+          <div class="hd"><h3>Flux d'opérations · trafic enregistré</h3><span class="tag">capture intégrale · tout tracé</span></div>
           <div class="bd" style="padding:12px 14px"><div class="term" id="term"></div></div>
         </div>
         <div class="card">
@@ -386,12 +386,12 @@ tbody tr:hover{background:rgba(28,36,51,.5)}
       </div>
 
       <div class="srcfoot">
-        <span><b>Forces unifiées —</b></span>
-        <span><b>PentAGI</b> : orchestration généraliste &amp; pivot</span>
-        <span><b>Strix</b> : apps web / API &amp; PoC validés</span>
-        <span><b>RedAmon</b> : recon→remédiation &amp; CypherFix (PR)</span>
-        <span><b>ARTEX</b> : dual-graph planner/workers &amp; capture de trafic</span>
-        <span><b>ARTEMIS</b> : profondeur « niveau humain »</span>
+        <span><b>Moteurs SYNDRAKON —</b></span>
+        <span><b>DRAKE</b> : engagement réseau généraliste &amp; pivot</span>
+        <span><b>TALON</b> : apps web / API &amp; PoC validés</span>
+        <span><b>AUGUR</b> : recon→remédiation &amp; PR de correctifs</span>
+        <span><b>WRAITH</b> : exploration dual-graph &amp; capture de trafic</span>
+        <span><b>ORACLE</b> : testeur approfondi « niveau humain »</span>
       </div>
     </div>
   </div>

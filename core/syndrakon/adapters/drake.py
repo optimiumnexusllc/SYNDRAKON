@@ -1,14 +1,9 @@
 """
-PentAGI adapter — general-purpose autonomous engagement & pivoting.
+DRAKE engine — generalist network engagement & post-exploitation.
 
-Upstream: https://github.com/vxcontrol/pentagi
-Strengths merged into SYNDRAKON: the most complete self-hostable harness — a
-multi-agent system that plans, researches and executes across the full kill
-chain with on-prem LLMs, strong tool chaining and report automation. Within
-SYNDRAKON it owns the generalist network engagement and post-exploitation /
-pivoting role, and can run fully air-gapped.
-
-PentAGI runs as a Docker stack with a GraphQL/REST API (default :8080).
+DRAKE is SYNDRAKON's full-kill-chain generalist: it plans, researches and
+executes across the network, owns lateral movement / pivoting, and can run
+fully air-gapped on local models. Driven over its REST API (default :8080).
 """
 from __future__ import annotations
 
@@ -21,16 +16,15 @@ _SEV = {"critical": Severity.CRITICAL, "high": Severity.HIGH,
         "medium": Severity.MEDIUM, "low": Severity.LOW, "info": Severity.INFO}
 
 
-class PentAGIAdapter(ToolAdapter):
-    name = "pentagi"
-    label = "PentAGI"
-    upstream = "https://github.com/vxcontrol/pentagi"
+class DrakeEngine(ToolAdapter):
+    name = "drake"
+    label = "DRAKE"
     capabilities = (Capability.RECON | Capability.EXPLOIT |
                     Capability.POST_EXPLOIT | Capability.SCAN)
 
     @property
     def base_url(self) -> str:
-        return self.config.get("pentagi_url", "http://127.0.0.1:8080").rstrip("/")
+        return self.config.get("drake_url", "http://127.0.0.1:8080").rstrip("/")
 
     def available(self) -> bool:
         try:
@@ -43,14 +37,14 @@ class PentAGIAdapter(ToolAdapter):
         res = AdapterResult()
         body = {"input": task.intent or f"assess {task.target}",
                 "target": task.target, **task.params}
-        res.log.append(f"[pentagi] new flow → {task.target}")
+        res.log.append(f"[drake] new flow → {task.target}")
         try:
             with httpx.Client(timeout=task.params.get("timeout", 7200)) as c:
                 r = c.post(f"{self.base_url}/api/v1/flows", json=body)
                 r.raise_for_status()
                 self._ingest(r.json(), res)
         except Exception as e:
-            res.log.append(f"[pentagi] error: {e}")
+            res.log.append(f"[drake] error: {e}")
             res.raw["error"] = str(e)
         return res
 
