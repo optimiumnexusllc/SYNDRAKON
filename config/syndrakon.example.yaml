@@ -3,6 +3,10 @@
 # Copy to config/syndrakon.yaml and edit. NEVER commit a real engagement file.
 # ============================================================================
 
+# Build profile: "full" (all 5 engines) or "no-agpl" (drops the copyleft engine
+# for a 100%-proprietary product). Overridable with --profile / SYNDRAKON_PROFILE.
+profile: full
+
 # --- Local model (open-weight, self-hosted). No engagement data leaves here. --
 model:
   provider: vllm                       # "vllm" or "ollama"

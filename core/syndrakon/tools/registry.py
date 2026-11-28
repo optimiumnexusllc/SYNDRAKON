@@ -12,7 +12,7 @@ server exposes) instead of five disjoint toolboxes.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from ..adapters.base import Capability
 
@@ -21,7 +21,7 @@ from ..adapters.base import Capability
 class ToolSpec:
     key: str                      # stable id, e.g. "net.port_scan"
     name: str                     # human label
-    category: str                 # recon | scan | web | exploit | post | secrets | remediate | traffic
+    category: str                 # recon|scan|web|exploit|post|secrets|remediate|traffic
     capability: Capability
     engines: tuple[str, ...]      # engine codenames that can run it (preference order)
     description: str = ""

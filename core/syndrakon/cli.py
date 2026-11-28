@@ -17,8 +17,7 @@ import logging
 import sys
 from pathlib import Path
 
-from . import __version__
-from . import reporting
+from . import __version__, reporting
 from .config import Settings
 from .orchestrator import Orchestrator
 
@@ -36,6 +35,8 @@ def _ok(fn) -> bool:
 
 
 def cmd_check(s: Settings) -> int:
+    excl = " (AGPL engines excluded)" if s.profile == "no-agpl" else ""
+    print(f"Profile    : {s.profile}{excl}")
     print(f"Engagement : {s.scope.engagement_id}")
     print(f"Scope allow: {s.scope.allow or '(empty!)'}")
     print(f"Scope deny : {s.scope.deny}")
@@ -43,7 +44,8 @@ def cmd_check(s: Settings) -> int:
     print(f"Approvals  : gate at risk >= {s.approvals.auto_below.name}")
     print("Engines    :")
     for a in s.adapters:
-        print(f"   - {a.label:7s} {('UP' if _ok(a.available) else '..'):3s} caps={a.capabilities.name}")
+        up = "UP" if _ok(a.available) else ".."
+        print(f"   - {a.label:7s} {up:3s} caps={a.capabilities.name}")
     if not s.scope.allow:
         print("\n! No scope configured — refusing to run. Edit config/syndrakon.yaml.")
         return 2
@@ -70,13 +72,16 @@ def cmd_run(s: Settings, objective: str, waves: int) -> int:
     if not s.scope.allow:
         print("Refusing to run: empty scope.", file=sys.stderr)
         return 2
-    orch = Orchestrator(s.adapters, s.provider, s.scope, s.approvals)
+    from .safety.audit import AuditLog
+    d = _report_dir(s)
+    d.mkdir(parents=True, exist_ok=True)
+    audit = AuditLog(d / "audit.jsonl")
+    orch = Orchestrator(s.adapters, s.provider, s.scope, s.approvals, audit=audit)
     orch.config_model = {"base_url": s.model_cfg.get("base_url"), "name": s.model_cfg.get("model")}
     print(f"Objective: {objective}\nTargets  : {s.scope.allow}\n")
     graph = orch.run_engagement(objective, waves=waves)
     c = graph.counts()
     # persist report
-    d = _report_dir(s); d.mkdir(parents=True, exist_ok=True)
     (d / "report.md").write_text(reporting.render(graph, s.scope, "md"), encoding="utf-8")
     (d / "report.json").write_text(reporting.render(graph, s.scope, "json"), encoding="utf-8")
     print(f"\nDone. assets={c['assets']} findings={c['findings']} severity={c['severity']}")
@@ -88,8 +93,10 @@ def cmd_report(s: Settings, fmt: str) -> int:
     f = _report_dir(s) / ("report.json" if fmt == "json" else "report.md")
     if not f.exists():
         # fall back to the most recent report anywhere under runs/
-        cands = sorted(Path("runs").glob("*/report." + ("json" if fmt == "json" else "md")),
-                       key=lambda p: p.stat().st_mtime, reverse=True) if Path("runs").exists() else []
+        ext = "json" if fmt == "json" else "md"
+        cands = (sorted(Path("runs").glob(f"*/report.{ext}"),
+                        key=lambda p: p.stat().st_mtime, reverse=True)
+                 if Path("runs").exists() else [])
         if not cands:
             print("Aucun rapport. Lancez d'abord : syndrakon run --objective \"...\"")
             return 1
@@ -104,31 +111,39 @@ def cmd_serve(host: str, port: int) -> int:
     return 0
 
 
-def cmd_mcp(config: str | None) -> int:
+def cmd_mcp(config: str | None, profile: str | None) -> int:
     from . import mcp_server
-    return mcp_server.serve(config)
+    return mcp_server.serve(config, profile)
 
 
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     p = argparse.ArgumentParser(prog="syndrakon")
     p.add_argument("-c", "--config", default=None)
+    p.add_argument("-p", "--profile", choices=["full", "no-agpl"], default=None,
+                   help="no-agpl drops copyleft (AGPL) engines")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check")
     sub.add_parser("tools")
-    pr = sub.add_parser("run"); pr.add_argument("--objective", required=True); pr.add_argument("--waves", type=int, default=3)
-    prep = sub.add_parser("report"); prep.add_argument("--format", choices=["md", "json"], default="md")
-    ps = sub.add_parser("serve"); ps.add_argument("--host", default="127.0.0.1"); ps.add_argument("--port", type=int, default=8900)
+    pr = sub.add_parser("run")
+    pr.add_argument("--objective", required=True)
+    pr.add_argument("--waves", type=int, default=3)
+    prep = sub.add_parser("report")
+    prep.add_argument("--format", choices=["md", "json"], default="md")
+    ps = sub.add_parser("serve")
+    ps.add_argument("--host", default="127.0.0.1")
+    ps.add_argument("--port", type=int, default=8900)
     sub.add_parser("mcp")
     args = p.parse_args(argv)
 
     if args.cmd == "serve":
-        _hdr(); return cmd_serve(args.host, args.port)
+        _hdr()
+        return cmd_serve(args.host, args.port)
     if args.cmd == "mcp":
-        return cmd_mcp(args.config)
+        return cmd_mcp(args.config, args.profile)
 
     _hdr()
-    s = Settings.load(args.config)
+    s = Settings.load(args.config, profile=args.profile)
     return {
         "check": lambda: cmd_check(s),
         "tools": lambda: cmd_tools(s),

@@ -11,8 +11,16 @@ from __future__ import annotations
 
 import httpx
 
-from .base import (AdapterResult, Asset, Capability, Finding, FindingStatus,
-                   Severity, Task, ToolAdapter)
+from .base import (
+    AdapterResult,
+    Asset,
+    Capability,
+    Finding,
+    FindingStatus,
+    Severity,
+    Task,
+    ToolAdapter,
+)
 
 _SEV = {"critical": Severity.CRITICAL, "high": Severity.HIGH,
         "medium": Severity.MEDIUM, "low": Severity.LOW, "info": Severity.INFO}
@@ -60,4 +68,5 @@ class WraithEngine(ToolAdapter):
                 severity=_SEV.get(str(f.get("severity", "info")).lower(), Severity.INFO),
                 target=f.get("target", ""), source=self.label,
                 cvss=f.get("cvss"), evidence=f.get("transcript", "")[:4000],
-                status=(FindingStatus.VALIDATED if f.get("confirmed") else FindingStatus.VALIDATING)))
+                status=(FindingStatus.VALIDATED if f.get("confirmed")
+                        else FindingStatus.VALIDATING)))

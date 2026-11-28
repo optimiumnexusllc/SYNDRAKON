@@ -11,9 +11,17 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .base import (AdapterResult, Asset, Capability, Finding, FindingStatus,
-                   Severity, Task, ToolAdapter)
 from ._util import have, run_cmd, vendored
+from .base import (
+    AdapterResult,
+    Asset,
+    Capability,
+    Finding,
+    FindingStatus,
+    Severity,
+    Task,
+    ToolAdapter,
+)
 
 _SEV = {"critical": Severity.CRITICAL, "high": Severity.HIGH,
         "medium": Severity.MEDIUM, "low": Severity.LOW, "info": Severity.INFO}

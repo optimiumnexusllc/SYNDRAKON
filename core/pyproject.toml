@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "syndrakon-core"
-version = "0.2.0"
+version = "0.3.0"
 description = "SYNDRAKON — Unified Autonomous Offensive Intelligence (orchestration layer)"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -32,3 +32,9 @@ include = ["syndrakon*"]
 
 [tool.ruff]
 line-length = 100
+
+[tool.ruff.lint]
+# Pragmatic set: pyflakes + pycodestyle + import sorting + warnings.
+# Broad `except Exception` is intentional (health/network checks must not crash
+# a live engagement), so flake8-blind-except / bandit rules are not selected.
+select = ["E", "F", "I", "W"]

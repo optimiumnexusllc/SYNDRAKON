@@ -29,6 +29,7 @@ from .adapters.base import AdapterResult, Capability, Task, ToolAdapter
 from .graph.attack_surface import AttackSurfaceGraph
 from .models.provider import LLMProvider, Message
 from .safety.approvals import ApprovalQueue, ApprovalRequest, Risk, Verdict
+from .safety.audit import AuditLog
 from .safety.scope import Scope, ScopeViolation
 from .tools.registry import ToolRegistry
 
@@ -61,11 +62,13 @@ class Worker:
 
 class Orchestrator:
     def __init__(self, adapters: list[ToolAdapter], llm: LLMProvider,
-                 scope: Scope, approvals: ApprovalQueue) -> None:
+                 scope: Scope, approvals: ApprovalQueue,
+                 audit: AuditLog | None = None) -> None:
         self.adapters = adapters
         self.llm = llm
         self.scope = scope
         self.approvals = approvals
+        self.audit = audit or AuditLog()
         self.graph = AttackSurfaceGraph()
         self.config_model: dict = {}
         self.tools = ToolRegistry({a.name for a in adapters})
@@ -112,38 +115,48 @@ class Orchestrator:
 
     # --- dispatch ----------------------------------------------------------
     def dispatch(self, task: Task) -> AdapterResult:
+        cap = task.capability.name
         # 1) scope gate
         try:
             self.scope.enforce(task.target)
         except ScopeViolation as e:
             log.warning("scope-guard refused task: %s", e)
+            self.audit.record("scope.refused", target=task.target, capability=cap, reason=str(e))
             r = AdapterResult()
             r.log.append(f"[scope-guard] refused: {e}")
             return r
+        self.audit.record("scope.allowed", target=task.target, capability=cap)
 
         adapter = self._pick(task.capability)
         if adapter is None:
+            self.audit.record("dispatch.no_engine", target=task.target, capability=cap)
             r = AdapterResult()
-            r.log.append(f"[orchestrator] no available adapter for {task.capability.name}")
+            r.log.append(f"[orchestrator] no available engine for {cap}")
             return r
 
         # 2) approval gate
         risk = _RISK[task.capability]
         if self.approvals.requires_gate(risk):
             req = self.approvals.submit(ApprovalRequest(
-                agent=f"{adapter.label}", action=f"{task.capability.name} · {task.target}",
-                command=task.intent or task.capability.name, risk=risk,
+                agent=f"{adapter.label}", action=f"{cap} · {task.target}",
+                command=task.intent or cap, risk=risk,
                 target=task.target, rationale=task.intent))
             verdict = self.approvals.wait(req.id, timeout=task.params.get("approval_timeout"))
+            self.audit.record("approval.verdict", target=task.target, capability=cap,
+                              engine=adapter.name, risk=risk.name, verdict=verdict.value,
+                              by=req.decided_by)
             if verdict is not Verdict.APPROVED:
                 r = AdapterResult()
-                r.log.append(f"[approval] {task.capability.name} on {task.target}: {verdict.value}")
+                r.log.append(f"[approval] {cap} on {task.target}: {verdict.value}")
                 return r
 
         # 3) run and merge
         adapter.config.setdefault("model", self.config_model)
+        self.audit.record("dispatch.run", target=task.target, capability=cap, engine=adapter.name)
         result = adapter.run(task)
         self.graph.merge_result(result)
+        self.audit.record("dispatch.done", target=task.target, capability=cap, engine=adapter.name,
+                          assets=len(result.assets), findings=len(result.findings))
         return result
 
     # --- engagement loop ---------------------------------------------------
@@ -160,7 +173,7 @@ def _extract_json(text: str) -> str:
     text = text.strip()
     if "```" in text:
         import re
-        m = re.search(r"```(?:json)?\s*(.+?)```", text, re.S)
+        m = re.search(r"```(?:json)?\s*(.+?)```", text, re.DOTALL)
         if m:
             text = m.group(1).strip()
     start = min((i for i in (text.find("["), text.find("{")) if i != -1), default=0)

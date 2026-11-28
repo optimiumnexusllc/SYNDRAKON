@@ -31,18 +31,13 @@ ASSUME_YES=0
 DO_MIRRORS=1
 DO_PLATFORM=1
 DRY=0
+NO_AGPL=0
 
-# engine_codename|upstream_source_url|description
-# Upstream source is needed only to seed the private mirror. See THIRD_PARTY_LICENSES.md.
-UPSTREAMS=(
-  "drake|https://github.com/vxcontrol/pentagi.git|SYNDRAKON DRAKE engine — private mirror. Authorized use only."
-  "talon|https://github.com/usestrix/strix.git|SYNDRAKON TALON engine — private mirror. Authorized use only."
-  "augur|https://github.com/samugit83/redamon.git|SYNDRAKON AUGUR engine — private mirror. Authorized use only."
-  # WRAITH upstream: original was removed 2026-10-08; using a maintained edition.
-  # Alternative: https://github.com/RuoJi6/ARTEX.git  (AGPL-3.0 — see THIRD_PARTY_LICENSES.md)
-  "wraith|https://github.com/jiwoochris/artex-global.git|SYNDRAKON WRAITH engine — private mirror (AGPL-3.0). Authorized use only."
-  "oracle|https://github.com/Stanford-Trinity/ARTEMIS.git|SYNDRAKON ORACLE engine — private mirror. Authorized use only."
-)
+# Engines, their pinned upstreams and licences are the single source of truth in
+# vendor/ENGINES.lock (fields: engine url ref commit agpl). This script mirrors
+# each upstream and checks the submodule out at the pinned commit.
+# WRAITH upstream was removed 2026-10-08; a maintained edition is pinned.
+# Alternative fork: https://github.com/RuoJi6/ARTEX.git (see THIRD_PARTY_LICENSES.md).
 
 c(){ printf '\033[%sm%s\033[0m\n' "$1" "$2"; }
 info(){ c "1;36" "→ $*"; }
@@ -58,6 +53,7 @@ while [ $# -gt 0 ]; do
     --yes|-y) ASSUME_YES=1; shift;;
     --skip-mirrors) DO_MIRRORS=0; shift;;
     --skip-platform) DO_PLATFORM=0; shift;;
+    --no-agpl) NO_AGPL=1; shift;;
     --dry-run) DRY=1; shift;;
     *) die "unknown flag: $1";;
   esac
@@ -69,6 +65,16 @@ command -v gh  >/dev/null || die "gh (GitHub CLI) not found — https://cli.gith
 gh auth status >/dev/null 2>&1 || die "gh not authenticated — run: gh auth login"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [ -d "$ROOT/core/syndrakon" ] || die "run from the SYNDRAKON repo (core/syndrakon not found)"
+LOCK="$ROOT/vendor/ENGINES.lock"
+[ -f "$LOCK" ] || die "missing vendor/ENGINES.lock"
+
+# Emit "engine url ref commit agpl" per engine, honouring --no-agpl.
+engines(){
+  grep -vE '^\s*#|^\s*$' "$LOCK" | while read -r engine url ref commit agpl; do
+    [ "$NO_AGPL" = 1 ] && [ "$agpl" = yes ] && continue
+    echo "$engine $url $ref $commit $agpl"
+  done
+}
 
 cat <<BANNER
 
@@ -78,9 +84,12 @@ cat <<BANNER
   mirrors    : $([ $DO_MIRRORS = 1 ] && echo yes || echo no)
   platform   : $([ $DO_PLATFORM = 1 ] && echo yes || echo no)
   dry-run    : $([ $DRY = 1 ] && echo yes || echo no)
+  profile    : $([ $NO_AGPL = 1 ] && echo "no-agpl (WRAITH excluded)" || echo "full")
+  engines    : $(engines | awk '{print $1}' | paste -sd' ' -)
 
 BANNER
-warn "This creates 6 $VISIBILITY repos in '$ORG'. Only mirror tools you are allowed to host."
+N_REPOS=$(( $(engines | wc -l) + 1 ))
+warn "This creates $N_REPOS $VISIBILITY repos in '$ORG'. Only mirror tools you are allowed to host."
 if [ "$ASSUME_YES" != 1 ] && [ "$DRY" != 1 ]; then
   read -r -p "Proceed? [y/N] " a; [ "$a" = y ] || [ "$a" = Y ] || die "aborted"
 fi
@@ -94,20 +103,20 @@ ensure_repo(){ # $1=repo  $2=description
   fi
 }
 
-# --- 1) mirror the five upstreams ------------------------------------------
+# --- 1) mirror the pinned upstreams ----------------------------------------
 if [ $DO_MIRRORS = 1 ]; then
   TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-  for row in "${UPSTREAMS[@]}"; do
-    IFS='|' read -r name up desc <<<"$row"
+  while read -r name up ref commit agpl; do
+    [ -z "$name" ] && continue
     repo="$PREFIX-engine-$name"
-    info "mirroring $up  ->  $ORG/$repo"
-    ensure_repo "$repo" "$desc"
+    info "mirroring $up @ $ref ($commit)  ->  $ORG/$repo"
+    ensure_repo "$repo" "SYNDRAKON ${name^^} engine — private mirror, pinned $ref. Authorized use only."
     # bare clone copies heads+tags only (NOT refs/pull/* which GitHub rejects)
     run "git clone --quiet --bare '$up' '$TMP/$name.git'"
     run "git -C '$TMP/$name.git' push --quiet --prune 'https://github.com/$ORG/$repo.git' \
          'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'"
-    ok "pushed $ORG/$repo"
-  done
+    ok "pushed $ORG/$repo (pinned $ref)"
+  done < <(engines)
 fi
 
 # --- 2) publish the SYNDRAKON platform with submodules ----------------------
@@ -116,19 +125,20 @@ if [ $DO_PLATFORM = 1 ]; then
   info "preparing SYNDRAKON platform repo"
   [ -d .git ] || run "git init -q -b main"
 
-  # regenerate submodule wiring cleanly against the freshly created mirrors
+  # regenerate submodule wiring cleanly, pinned to the locked commit
   run "rm -f .gitmodules"
-  for row in "${UPSTREAMS[@]}"; do
-    IFS='|' read -r name up desc <<<"$row"
-    run "git submodule add --quiet -b main \
+  while read -r name up ref commit agpl; do
+    [ -z "$name" ] && continue
+    run "git submodule add --quiet \
          'https://github.com/$ORG/$PREFIX-engine-$name.git' 'vendor/$name' || true"
-  done
+    run "git -C 'vendor/$name' checkout --quiet '$commit' || true"   # pin
+  done < <(engines)
 
   run "git add -A"
   if [ "$DRY" = 1 ]; then
     echo "   [dry-run] git commit + gh repo create $ORG/SYNDRAKON"
   else
-    git commit -q -m "SYNDRAKON v0.1.0 — unified platform + vendor submodules" || warn "nothing to commit"
+    git commit -q -m "SYNDRAKON — unified platform + pinned vendor submodules" || warn "nothing to commit"
     if gh repo view "$ORG/SYNDRAKON" >/dev/null 2>&1; then
       git remote get-url origin >/dev/null 2>&1 || git remote add origin "https://github.com/$ORG/SYNDRAKON.git"
       git push -u origin main

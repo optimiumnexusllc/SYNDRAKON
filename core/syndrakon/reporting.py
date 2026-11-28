@@ -9,7 +9,7 @@ first, each with evidence and remediation.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from .adapters.base import FindingStatus, Severity
 from .graph.attack_surface import AttackSurfaceGraph
@@ -32,7 +32,7 @@ def to_json(graph: AttackSurfaceGraph, scope: Scope, meta: dict | None = None) -
     counts = graph.counts()
     doc = {
         "engagement": scope.engagement_id,
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "scope": {"allow": scope.allow, "deny": scope.deny,
                   "violations": len(scope.violations)},
         "summary": counts,
@@ -52,7 +52,7 @@ def to_json(graph: AttackSurfaceGraph, scope: Scope, meta: dict | None = None) -
 def to_markdown(graph: AttackSurfaceGraph, scope: Scope, meta: dict | None = None) -> str:
     counts = graph.counts()
     sev = counts["severity"]
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     out: list[str] = []
     out.append(f"# Rapport d'engagement — {scope.engagement_id}\n")
     out.append(f"> Généré par **SYNDRAKON** · {now}\n")

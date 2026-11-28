@@ -16,9 +16,9 @@ from __future__ import annotations
 import abc
 import enum
 import uuid
+from collections.abc import Iterator
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Iterator
+from datetime import UTC, datetime
 
 
 class Capability(enum.Flag):
@@ -65,7 +65,7 @@ class Asset:
     source: str = ""                # adapter that discovered it
     attrs: dict = field(default_factory=dict)
     id: str = field(default_factory=lambda: _id("ast"))
-    seen_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    seen_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
 
 @dataclass
@@ -79,8 +79,14 @@ class Finding:
     cwe: str | None = None
     evidence: str = ""              # PoC output, request/response, excerpt
     remediation: str = ""
+    corroborated_by: list[str] = field(default_factory=list)  # engines that confirmed it
     id: str = field(default_factory=lambda: _id("fnd"))
-    found_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    found_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+
+    @property
+    def confidence(self) -> int:
+        """1 for a single source, +1 per corroborating engine."""
+        return 1 + len(self.corroborated_by)
 
 
 @dataclass

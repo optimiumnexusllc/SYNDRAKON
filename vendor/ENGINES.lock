@@ -1,0 +1,11 @@
+# SYNDRAKON engine lock — pinned upstream versions (reproducible builds)
+# Resolved 2026-11-28. scripts/bootstrap_optimiumnexus.sh mirrors each upstream
+# and checks the engine submodule out at the pinned commit.
+# Licences & provenance: see ../THIRD_PARTY_LICENSES.md
+#
+# engine  upstream_url                                      ref            commit                                    agpl
+drake     https://github.com/vxcontrol/pentagi.git          v2.2.0         b611fbebcf55b6deb88ad1fb7bf1f1ce7a357242  no
+talon     https://github.com/usestrix/strix.git             v1.7.1         7e76e84fdaa8013f9254661d7c2537c6f5693731  no
+augur     https://github.com/samugit83/redamon.git          v8.0.0         3d940f34e1da9d771454bae8514dd53ba3afc49b  no
+wraith    https://github.com/jiwoochris/artex-global.git    v0.3.15-ko.1   1881c2a0963d2b1a509733439cc1b45df563f672  yes
+oracle    https://github.com/Stanford-Trinity/ARTEMIS.git   main           f309242d2a74493cd41aa3f8b02cec4d3fdd479d  no

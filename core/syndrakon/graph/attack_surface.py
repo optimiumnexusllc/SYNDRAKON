@@ -13,7 +13,7 @@ same interface for large engagements (set ``graph.backend: neo4j`` in config).
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from ..adapters.base import Asset, Finding
 
@@ -31,6 +31,7 @@ class AttackSurfaceGraph:
         self.findings: dict[str, Finding] = {}
         self.edges: list[Edge] = []
         self._by_value: dict[tuple[str, str], str] = {}  # (kind, value) → id
+        self._finding_keys: dict[tuple[str, str], str] = {}  # correlation key → finding id
 
     # --- ingestion (with dedup) -------------------------------------------
     def add_asset(self, asset: Asset) -> str:
@@ -43,14 +44,49 @@ class AttackSurfaceGraph:
         self._by_value[key] = asset.id
         return asset.id
 
+    @staticmethod
+    def _finding_key(f: Finding) -> tuple[str, str]:
+        """Correlation key: same vulnerability class on the same target."""
+        title = "".join(c for c in f.title.lower() if c.isalnum() or c == " ").strip()
+        return (title, f.target.lower().strip())
+
     def add_finding(self, finding: Finding) -> str:
+        key = self._finding_key(finding)
+        existing_id = self._finding_keys.get(key)
+        if existing_id is not None:
+            self._correlate(self.findings[existing_id], finding)
+            return existing_id
+
         self.findings[finding.id] = finding
+        self._finding_keys[key] = finding.id
         # link finding to the asset it affects, if present
         for aid, a in self.assets.items():
             if a.value and a.value in finding.target:
                 self.edges.append(Edge(aid, finding.id, "affects"))
                 break
         return finding.id
+
+    @staticmethod
+    def _correlate(keep: Finding, other: Finding) -> None:
+        """Merge a duplicate finding from another engine into the kept one."""
+        from ..adapters.base import FindingStatus
+        _RANK = {FindingStatus.VALIDATED: 4, FindingStatus.REMEDIATION_READY: 3,
+                 FindingStatus.VALIDATING: 2, FindingStatus.OPEN: 1,
+                 FindingStatus.FALSE_POSITIVE: 0}
+        # track corroborating engines (confidence)
+        for src in [other.source, *other.corroborated_by]:
+            if src and src != keep.source and src not in keep.corroborated_by:
+                keep.corroborated_by.append(src)
+        # keep the strongest severity / status / cvss, fill missing evidence
+        if int(other.severity) > int(keep.severity):
+            keep.severity = other.severity
+        if _RANK.get(other.status, 0) > _RANK.get(keep.status, 0):
+            keep.status = other.status
+        if other.cvss and (keep.cvss is None or other.cvss > keep.cvss):
+            keep.cvss = other.cvss
+        keep.cwe = keep.cwe or other.cwe
+        keep.evidence = keep.evidence or other.evidence
+        keep.remediation = keep.remediation or other.remediation
 
     def link(self, src_id: str, dst_id: str, rel: str) -> None:
         self.edges.append(Edge(src_id, dst_id, rel))

@@ -94,7 +94,7 @@ class Scope:
             return False
 
     @classmethod
-    def from_config(cls, cfg: dict) -> "Scope":
+    def from_config(cls, cfg: dict) -> Scope:
         return cls(
             engagement_id=cfg.get("engagement_id", "ENG-UNSET"),
             allow=list(cfg.get("allow", [])),

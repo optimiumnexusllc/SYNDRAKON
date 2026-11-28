@@ -11,8 +11,16 @@ from __future__ import annotations
 
 import httpx
 
-from .base import (AdapterResult, Asset, Capability, Finding, FindingStatus,
-                   Severity, Task, ToolAdapter)
+from .base import (
+    AdapterResult,
+    Asset,
+    Capability,
+    Finding,
+    FindingStatus,
+    Severity,
+    Task,
+    ToolAdapter,
+)
 
 _SEV = {"critical": Severity.CRITICAL, "high": Severity.HIGH,
         "medium": Severity.MEDIUM, "low": Severity.LOW, "info": Severity.INFO}
@@ -69,4 +77,5 @@ class AugurEngine(ToolAdapter):
                 target=f.get("target", ""), source=self.label,
                 cvss=f.get("cvss"), cwe=f.get("cwe"),
                 evidence=f.get("evidence", "")[:4000], remediation=f.get("remediation", ""),
-                status=(FindingStatus.REMEDIATION_READY if f.get("pr_url") else FindingStatus.OPEN)))
+                status=(FindingStatus.REMEDIATION_READY if f.get("pr_url")
+                        else FindingStatus.OPEN)))

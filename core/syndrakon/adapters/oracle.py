@@ -11,9 +11,17 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .base import (AdapterResult, Asset, Capability, Finding, FindingStatus,
-                   Severity, Task, ToolAdapter)
 from ._util import run_cmd, vendored
+from .base import (
+    AdapterResult,
+    Asset,
+    Capability,
+    Finding,
+    FindingStatus,
+    Severity,
+    Task,
+    ToolAdapter,
+)
 
 _SEV = {"critical": Severity.CRITICAL, "high": Severity.HIGH,
         "medium": Severity.MEDIUM, "low": Severity.LOW, "info": Severity.INFO}
@@ -55,7 +63,8 @@ class OracleEngine(ToolAdapter):
                 target=f.get("location", ""), source=self.label,
                 cvss=f.get("cvss"), cwe=f.get("cwe"),
                 evidence=f.get("reasoning", "")[:4000],
-                status=(FindingStatus.VALIDATED if f.get("verified") else FindingStatus.VALIDATING)))
+                status=(FindingStatus.VALIDATED if f.get("verified")
+                        else FindingStatus.VALIDATING)))
         for a in data.get("attack_surface", []):
             res.assets.append(Asset(kind=a.get("kind", "endpoint"),
                                     value=a.get("value", ""), source=self.label))

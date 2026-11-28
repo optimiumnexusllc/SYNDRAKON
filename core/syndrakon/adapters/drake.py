@@ -9,8 +9,16 @@ from __future__ import annotations
 
 import httpx
 
-from .base import (AdapterResult, Asset, Capability, Finding, FindingStatus,
-                   Severity, Task, ToolAdapter)
+from .base import (
+    AdapterResult,
+    Asset,
+    Capability,
+    Finding,
+    FindingStatus,
+    Severity,
+    Task,
+    ToolAdapter,
+)
 
 _SEV = {"critical": Severity.CRITICAL, "high": Severity.HIGH,
         "medium": Severity.MEDIUM, "low": Severity.LOW, "info": Severity.INFO}

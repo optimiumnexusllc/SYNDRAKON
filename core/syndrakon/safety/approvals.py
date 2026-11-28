@@ -23,9 +23,9 @@ from __future__ import annotations
 import enum
 import threading
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Callable
+from datetime import UTC, datetime
 
 
 class Risk(enum.IntEnum):
@@ -58,7 +58,7 @@ class ApprovalRequest:
     rationale: str = ""
     id: str = field(default_factory=lambda: f"apr-{uuid.uuid4().hex[:8]}")
     verdict: Verdict = Verdict.PENDING
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     decided_at: datetime | None = None
     decided_by: str | None = None
 
@@ -81,7 +81,7 @@ class ApprovalQueue:
         if not self.requires_gate(req.risk):
             req.verdict = Verdict.APPROVED
             req.decided_by = "auto"
-            req.decided_at = datetime.now(timezone.utc)
+            req.decided_at = datetime.now(UTC)
             self._notify(req)
             return req
         with self._lock:
@@ -97,7 +97,7 @@ class ApprovalQueue:
                 return
             req.verdict = verdict
             req.decided_by = by
-            req.decided_at = datetime.now(timezone.utc)
+            req.decided_at = datetime.now(UTC)
             self._events[req_id].set()
         self._notify(req)
 

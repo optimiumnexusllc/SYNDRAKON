@@ -1,0 +1,31 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install core (+ dev)
+        run: pip install -e "./core[dev]"
+
+      - name: Lint (ruff)
+        run: ruff check core/syndrakon
+
+      - name: Tests (pytest)
+        run: pytest -q core/tests
+
+      - name: Smoke — profiles resolve
+        run: |
+          SYNDRAKON_CONFIG=config/syndrakon.example.yaml syndrakon --profile full check || true
+          SYNDRAKON_CONFIG=config/syndrakon.example.yaml syndrakon --profile no-agpl check || true

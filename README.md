@@ -6,7 +6,7 @@
 <i>Plateforme agentique unifiée de pentest autonome — auto-hébergée, modèle local d'abord.</i></p>
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/status-v0.2.0%20·%20alpha-8B5CF6">
+  <img alt="status" src="https://img.shields.io/badge/status-v0.3.0%20·%20alpha-8B5CF6">
   <img alt="license" src="https://img.shields.io/badge/core-Apache--2.0-22D3EE">
   <img alt="models" src="https://img.shields.io/badge/models-Ollama%20·%20vLLM-EC4899">
   <img alt="self-hosted" src="https://img.shields.io/badge/self--hosted-100%25-35D8A6">
@@ -46,6 +46,10 @@ sont fusionnés dans le graphe de surface d'attaque unifié.
 - **Reporting d'engagement** — génération d'un rapport structuré (Markdown/JSON) à partir des findings.
 - **Remédiation automatique** — flux correctif → pull request.
 - **Serveur MCP** — pilotez SYNDRAKON depuis n'importe quel client MCP (outils à périmètre contrôlé).
+- **Corrélation des findings** — déduplication inter-moteurs ; un finding confirmé par plusieurs moteurs gagne en sévérité/statut et en **confiance**.
+- **Journal d'audit** — chaque décision de périmètre, verdict d'approbation et dispatch est tracé (`runs/<eng>/audit.jsonl`).
+- **Profils** — `full` (5 moteurs) ou **`no-agpl`** (exclut le moteur copyleft pour un produit 100 % propriétaire).
+- **Versions épinglées** — `vendor/ENGINES.lock` fige chaque moteur amont à un commit précis (builds reproductibles).
 - **Garde-fous** — `scope-guard` (hôte/wildcard/CIDR) + file d'approbation humaine.
 - **Console** temps réel (thème « obsidienne + plasma »).
 

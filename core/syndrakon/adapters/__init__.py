@@ -1,2 +1,10 @@
-from .base import (AdapterResult, Asset, Capability, Finding, FindingStatus,  # noqa: F401
-                   Severity, Task, ToolAdapter)
+from .base import (  # noqa: F401
+                   AdapterResult,
+                   Asset,
+                   Capability,
+                   Finding,
+                   FindingStatus,
+                   Severity,
+                   Task,
+                   ToolAdapter,
+)

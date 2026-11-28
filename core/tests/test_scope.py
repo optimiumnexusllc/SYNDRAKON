@@ -1,5 +1,6 @@
 from syndrakon.safety.scope import Scope
 
+
 def test_scope_allow_deny():
     s = Scope("E", allow=["*.acme.example", "203.0.113.0/24"], deny=["pay.acme.example"])
     assert s.contains("api.acme.example")

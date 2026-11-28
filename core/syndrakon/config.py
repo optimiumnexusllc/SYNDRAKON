@@ -31,10 +31,16 @@ ADAPTERS: dict[str, type[ToolAdapter]] = {
     "oracle": OracleEngine,
 }
 
+# Engines whose upstream is copyleft (AGPL). Excluded by the "no-agpl" profile.
+AGPL_ENGINES: set[str] = {"wraith"}
+
 
 class Settings:
-    def __init__(self, data: dict) -> None:
+    def __init__(self, data: dict, profile: str | None = None) -> None:
         self.raw = data
+        # Profile: "full" (default) or "no-agpl" (drops copyleft engines).
+        self.profile = (profile or os.environ.get("SYNDRAKON_PROFILE")
+                        or data.get("profile") or "full")
         self.model_cfg: dict = data.get("model", {})
         self.provider: LLMProvider = build_provider(self.model_cfg)
         self.scope: Scope = Scope.from_config(data.get("scope", {}))
@@ -48,6 +54,8 @@ class Settings:
     def _build_adapters(self, cfg: dict) -> list[ToolAdapter]:
         out: list[ToolAdapter] = []
         enabled = cfg.get("enabled", list(ADAPTERS))
+        if self.profile == "no-agpl":
+            enabled = [n for n in enabled if n not in AGPL_ENGINES]
         for name in enabled:
             klass = ADAPTERS.get(name)
             if not klass:
@@ -62,7 +70,8 @@ class Settings:
         return out
 
     @classmethod
-    def load(cls, path: str | os.PathLike | None = None) -> "Settings":
+    def load(cls, path: str | os.PathLike | None = None,
+             profile: str | None = None) -> Settings:
         p = Path(path or os.environ.get("SYNDRAKON_CONFIG", "config/syndrakon.yaml"))
         data = yaml.safe_load(p.read_text()) if p.exists() else {}
-        return cls(data or {})
+        return cls(data or {}, profile=profile)

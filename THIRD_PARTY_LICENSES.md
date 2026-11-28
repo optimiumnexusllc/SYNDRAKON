@@ -18,6 +18,9 @@ underlying projects are named.
 Each submodule ships its own full LICENSE file under `vendor/<engine>/`. Retain those
 files and this attribution in any distribution.
 
+Pinned upstream versions (reproducible builds) are recorded in
+[`vendor/ENGINES.lock`](vendor/ENGINES.lock).
+
 ---
 
 ## ⚠️ AGPL-3.0 obligation (WRAITH)

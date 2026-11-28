@@ -17,11 +17,11 @@ from __future__ import annotations
 import json
 import sys
 
+from .adapters.base import Task
 from .config import Settings
 from .orchestrator import Orchestrator
-from .tools.registry import ToolRegistry
-from .adapters.base import Capability, Task
 from .safety.scope import ScopeViolation
+from .tools.registry import ToolRegistry
 
 PROTO = "2024-11-05"
 
@@ -58,7 +58,7 @@ class MCPServer:
         if method == "initialize":
             return self._ok(mid, {
                 "protocolVersion": PROTO,
-                "serverInfo": {"name": "SYNDRAKON", "version": "0.2.0"},
+                "serverInfo": {"name": "SYNDRAKON", "version": "0.3.0"},
                 "capabilities": {"tools": {}},
             })
         if method == "notifications/initialized":
@@ -101,8 +101,8 @@ class MCPServer:
         return self._ok(mid, {"content": [{"type": "text", "text": text}], "isError": error})
 
 
-def serve(config: str | None = None) -> int:
-    settings = Settings.load(config)
+def serve(config: str | None = None, profile: str | None = None) -> int:
+    settings = Settings.load(config, profile=profile)
     srv = MCPServer(settings)
     for line in sys.stdin:
         line = line.strip()
