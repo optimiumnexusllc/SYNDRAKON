@@ -210,6 +210,32 @@ def siem_search(req: SearchReq) -> dict:
             "events": [{"source": ev.source, **ev.fields} for ev in results[:200]]}
 
 
+class ScanReq(BaseModel):
+    scanner: str
+    target: str
+
+
+@app.post("/api/engagements/{eid}/scan")
+def run_scan(eid: str, req: ScanReq) -> dict:
+    from . import pipeline
+    if req.scanner not in SCANNERS:
+        raise HTTPException(400, f"scanner inconnu: {req.scanner}")
+    g = store.load_graph(eid)
+    res, _ = pipeline.run_scan(req.scanner, req.target, engagement=eid, graph=g, store=store)
+    return {"scanner": res.scanner, "target": res.target, "available": res.available,
+            "findings": len(res.findings), "note": res.note}
+
+
+@app.get("/api/engagements/{eid}/vulnmgmt")
+def vulnmgmt(eid: str) -> list[dict]:
+    from . import pipeline
+    vm = pipeline.backlog(store, eid)
+    return [{"id": v.finding.id, "title": v.finding.title,
+             "severity": v.finding.severity.label, "priority": v.priority,
+             "state": v.state.value, "sla_due": v.sla_due.isoformat(),
+             "overdue": v.overdue} for v in vm.backlog()]
+
+
 class MalwareReq(BaseModel):
     data_b64: str
 

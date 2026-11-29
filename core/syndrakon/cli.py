@@ -115,6 +115,18 @@ def cmd_appliance(out: str, preview: bool) -> int:
     return 0
 
 
+def cmd_scan(scanner: str, target: str) -> int:
+    from . import pipeline
+    res, _ = pipeline.run_scan(scanner, target)
+    if not res.available:
+        print(f"{scanner} : {res.note}")
+        return 2
+    print(f"{scanner} → {target} : {len(res.findings)} finding(s)")
+    for f in res.findings[:30]:
+        print(f"   [{f.severity.name:8s}] {f.title}  ({f.target})")
+    return 0
+
+
 def cmd_malware(path: str) -> int:
     from .defense.malware import analyze
     data = Path(path).read_bytes()
@@ -270,6 +282,10 @@ def main(argv: list[str] | None = None) -> int:
     pa.add_argument("--preview", action="store_true", help="afficher le MOTD sans écrire")
     pm = sub.add_parser("malware")
     pm.add_argument("file")
+    from .defense.scanners import SCANNERS as _SC
+    psc = sub.add_parser("scan")
+    psc.add_argument("scanner", choices=list(_SC))
+    psc.add_argument("target")
     pch = sub.add_parser("challenge")
     pch.add_argument("target")
     pv = sub.add_parser("verify")
@@ -297,6 +313,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "malware":
         _hdr()
         return cmd_malware(args.file)
+    if args.cmd == "scan":
+        _hdr()
+        return cmd_scan(args.scanner, args.target)
     if args.cmd == "brand":
         _hdr()
         return cmd_brand()
