@@ -6,7 +6,7 @@
 <i>Plateforme agentique unifiée de pentest autonome — auto-hébergée, modèle local d'abord.</i></p>
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/status-v0.15.0%20·%20alpha-8B5CF6">
+  <img alt="status" src="https://img.shields.io/badge/status-v0.16.0%20·%20alpha-8B5CF6">
   <img alt="license" src="https://img.shields.io/badge/core-Apache--2.0-22D3EE">
   <img alt="models" src="https://img.shields.io/badge/models-Ollama%20·%20vLLM-EC4899">
   <img alt="self-hosted" src="https://img.shields.io/badge/self--hosted-100%25-35D8A6">
@@ -54,6 +54,7 @@ sont fusionnés dans le graphe de surface d'attaque unifié.
 - **Déploiement industrialisé** — `./install.sh` (idempotent), service systemd, `scripts/update.sh`, playbook Ansible multi-hôtes. Voir [`docs/DEPLOY.md`](docs/DEPLOY.md).
 - **Journal d'audit inviolable** — chaque décision de périmètre, verdict d'approbation et dispatch est **chaîné par hash** (toute altération est détectée) dans `runs/<eng>/audit.jsonl`.
 - **Double approbation (four-eyes)** — les actions CRITICAL exigent deux approbateurs distincts.
+- **Auth & RBAC** (console/API) — jetons + rôles (viewer / operator / approver / admin), appliqués par middleware. **Désactivé tant que `config/users.yaml` n'existe pas** (appliance localhost ouverte par défaut). `syndrakon token`.
 - **Profils** — `full` (5 moteurs) ou **`no-agpl`** (exclut le moteur copyleft pour un produit 100 % propriétaire).
 - **Versions épinglées** — `vendor/ENGINES.lock` fige chaque moteur amont à un commit précis (builds reproductibles).
 - **Garde-fous** — `scope-guard` (hôte/wildcard/CIDR) + file d'approbation humaine.

@@ -141,7 +141,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.15.0</b><br><span class="sl">●</span> modèle local connecté</div>
+    <div class="foot"><b id="brandVer">v0.16.0</b><br><span class="sl">●</span> modèle local connecté</div>
   </aside>
 
   <div class="main">
@@ -308,9 +308,16 @@ const css=k=>getComputedStyle(document.documentElement).getPropertyValue(k).trim
 
 /* ---- live API layer (falls back to sample data in file:// mode) ---- */
 const SERVED = location.protocol==='http:'||location.protocol==='https:';
-async function api(path,opts){try{const r=await fetch(path,opts);if(!r.ok)return null;return await r.json();}catch(e){return null;}}
+function sdkToken(){return localStorage.getItem('sdk_token')||'';}
+function sdkLogin(){const t=prompt('Jeton d\'accès requis (générez-en un avec: syndrakon token) :');if(t){localStorage.setItem('sdk_token',t.trim());loadLive();}}
+function sdkLogout(){localStorage.removeItem('sdk_token');location.reload();}
+async function api(path,opts){opts=opts||{};const tk=sdkToken();
+  opts.headers=Object.assign({},opts.headers||{},tk?{'Authorization':'Bearer '+tk}:{});
+  try{const r=await fetch(path,opts);if(r.status===401){sdkLogin();return null;}if(!r.ok)return null;return await r.json();}catch(e){return null;}}
 async function loadLive(){
   if(!SERVED)return;
+  const who=await api('/api/whoami');
+  if(who&&who.auth_enabled&&!who.role){sdkLogin();return;}   // auth on, not logged in
   const sc=await api('/api/scanners');if(sc)renderScanners(sc);
   const def=await api('/api/defense');if(def&&def.attack_coverage)$('#siemCov').innerHTML=def.attack_coverage.map(t=>`<span class="chip">${t}</span>`).join('');
   const g=await api('/api/graph');if(g&&g.counts&&g.counts.severity){const s=g.counts.severity;setCount('kAssets',g.counts.assets);setCount('kCrit',s.critical);setCount('kHigh',s.high);startCounters();}

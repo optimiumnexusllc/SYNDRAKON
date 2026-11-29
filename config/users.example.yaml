@@ -1,0 +1,22 @@
+# ============================================================================
+# SYNDRAKON — console/API users (RBAC). Copy to config/users.yaml to ENABLE auth.
+# With no config/users.yaml, auth is OFF (localhost appliance default).
+#
+# Roles → permissions:
+#   viewer    read-only
+#   operator  read + run analyses (malware/hunting/siem)
+#   approver  read + decide approvals
+#   admin     everything
+#
+# Generate a token with:  syndrakon token
+# ============================================================================
+users:
+  - name: admin
+    token: "sdk_CHANGE_ME_generate_with_syndrakon_token"
+    role: admin
+  # - name: analyst
+  #   token: "sdk_..."
+  #   role: operator
+  # - name: lead
+  #   token: "sdk_..."
+  #   role: approver

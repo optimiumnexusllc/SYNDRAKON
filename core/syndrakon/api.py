@@ -17,12 +17,13 @@ import json
 import os
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, Response
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import __version__, reporting
+from .auth import PERMS, AuthConfig
 from .branding import load_brand
 from .config import Settings
 from .defense import DetectionEngine, analyze_beacons
@@ -44,6 +45,29 @@ app = FastAPI(title="SYNDRAKON", version=__version__,
 settings = Settings.load()
 brand = load_brand()
 store = Store(os.environ.get("SYNDRAKON_DB", "runs/console.db"))
+auth_cfg = AuthConfig.load()
+
+
+def _token(request: Request) -> str | None:
+    h = request.headers.get("authorization", "")
+    if h.lower().startswith("bearer "):
+        return h[7:].strip()
+    return request.headers.get("x-api-key")
+
+
+@app.middleware("http")
+async def _auth(request: Request, call_next):
+    p = request.url.path
+    # auth only when configured; /api/branding stays open for pre-login UI
+    if auth_cfg.enabled and p.startswith("/api/") and p not in ("/api/branding", "/api/whoami"):
+        perm = ("approve" if request.method == "POST" and p.startswith("/api/approvals")
+                else "run" if request.method == "POST" else "read")
+        user = auth_cfg.principal(_token(request))
+        if user is None:
+            return JSONResponse({"detail": "authentification requise"}, status_code=401)
+        if perm not in PERMS.get(user.role, set()):
+            return JSONResponse({"detail": "permission insuffisante"}, status_code=403)
+    return await call_next(request)
 
 
 def _finding(f) -> dict:
@@ -65,6 +89,15 @@ def _scope_of(eid: str) -> Scope:
 @app.get("/api/branding")
 def branding() -> dict:
     return brand.to_json()
+
+
+@app.get("/api/whoami")
+def whoami(request: Request) -> dict:
+    if not auth_cfg.enabled:
+        return {"auth_enabled": False, "role": "admin"}
+    u = auth_cfg.principal(_token(request))
+    return ({"auth_enabled": True, "name": u.name, "role": u.role} if u
+            else {"auth_enabled": True, "role": None})
 
 
 @app.get("/branding.css")

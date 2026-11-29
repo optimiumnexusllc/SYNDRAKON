@@ -64,6 +64,16 @@ def cmd_tools(s: Settings) -> int:
     return 0
 
 
+def cmd_token() -> int:
+    from .auth import AuthConfig, new_token
+    cfg = AuthConfig.load()
+    print(new_token())
+    if not cfg.enabled:
+        print("\n# Auth désactivée (pas de config/users.yaml). Pour l'activer, copiez")
+        print("# config/users.example.yaml → config/users.yaml et collez ce token.")
+    return 0
+
+
 def cmd_brand() -> int:
     from .branding import load_brand
     b = load_brand()
@@ -254,6 +264,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("tools")
     sub.add_parser("defense")
     sub.add_parser("brand")
+    sub.add_parser("token")
     pa = sub.add_parser("appliance")
     pa.add_argument("--out", default="build/appliance")
     pa.add_argument("--preview", action="store_true", help="afficher le MOTD sans écrire")
@@ -289,6 +300,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "brand":
         _hdr()
         return cmd_brand()
+    if args.cmd == "token":
+        return cmd_token()
     if args.cmd == "appliance":
         return cmd_appliance(args.out, args.preview)
 
