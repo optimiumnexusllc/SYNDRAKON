@@ -46,7 +46,7 @@ class OracleEngine(ToolAdapter):
                "--objective", task.intent or "find and validate vulnerabilities",
                "--model-base-url", m.get("base_url", "http://127.0.0.1:8000/v1"),
                "--model", m.get("name", "local"),
-               "--output", str(out_dir)]
+               "--output", str(out_dir.resolve())]  # absolute: subprocess runs in a different cwd
         res.log.append(f"[oracle] $ {' '.join(cmd)}")
         code, out = run_cmd(cmd, cwd=vendored("oracle"), timeout=task.params.get("timeout", 10800))
         res.log.extend(out.splitlines()[-40:])

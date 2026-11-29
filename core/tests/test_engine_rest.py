@@ -11,6 +11,11 @@ local HTTP server implementing the documented contract (docs/ENGINE_CONTRACT.md)
                 → {graph:{nodes:[{type,value,props}]},
                    findings:[{title,severity,target,cvss,cwe,evidence,remediation,pr_url?}]}
 
+  WRAITH  GET  /api/status               → 200
+          POST /api/tasks {objective,target,workers,capture_traffic}
+                → {asset_graph:{nodes:[{kind,label}]},
+                   findings:[{title,severity,target,cvss,transcript,confirmed?}]}
+
 Proves run()+available()+_ingest() normalization. Validating against the REAL
 engine needs the real service at the endpoint — the contract above is what to match.
 """
@@ -23,6 +28,7 @@ import pytest
 from syndrakon.adapters.augur import AugurEngine
 from syndrakon.adapters.base import Capability, FindingStatus, Severity, Task
 from syndrakon.adapters.drake import DrakeEngine
+from syndrakon.adapters.wraith import WraithEngine
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -38,7 +44,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def do_GET(self):
-        if self.path in ("/api/v1/health", "/api/health"):
+        if self.path in ("/api/v1/health", "/api/health", "/api/status"):
             self._send({"status": "ok"})
         else:
             self._send({}, 404)
@@ -61,6 +67,14 @@ class _Handler(BaseHTTPRequestHandler):
                               "target": "git@x/app", "cvss": 8.1, "cwe": "CWE-798",
                               "evidence": "AKIA...", "remediation": "Rotate key",
                               "pr_url": "https://github.com/x/app/pull/7"}],
+            })
+        elif self.path == "/api/tasks":  # WRAITH
+            self._send({
+                "asset_graph": {"nodes": [{"kind": "host", "label": "10.0.0.9"}]},
+                "findings": [{"title": "Auth bypass", "severity": "high",
+                              "target": "10.0.0.9", "cvss": 8.2,
+                              "transcript": "GET /admin → 200 without session",
+                              "confirmed": True}],
             })
         else:
             self._send({}, 404)
@@ -95,3 +109,14 @@ def test_augur_rest_end_to_end(server):
     assert f.status is FindingStatus.REMEDIATION_READY  # pr_url → auto-fix opened
     assert res.assets and res.assets[0].kind == "repo"
     assert res.assets[0].attrs.get("stars") == 3
+
+
+def test_wraith_rest_end_to_end(server):
+    eng = WraithEngine({"wraith_url": server})
+    assert eng.available() is True
+    res = eng.run(Task(Capability.EXPLOIT, "10.0.0.9", "stealth assess"))
+    assert len(res.findings) == 1
+    f = res.findings[0]
+    assert f.severity is Severity.HIGH and f.cvss == 8.2 and f.source == "WRAITH"
+    assert f.status is FindingStatus.VALIDATED  # confirmed → PoC-validated
+    assert res.assets and res.assets[0].value == "10.0.0.9"  # node.label → value

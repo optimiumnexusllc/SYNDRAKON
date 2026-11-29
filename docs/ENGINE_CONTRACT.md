@@ -3,10 +3,12 @@
 Chaque adaptateur (`core/syndrakon/adapters/<engine>.py`) attend du moteur réel
 un **contrat d'E/S précis**. Pour brancher la vraie version épinglée d'un moteur,
 il suffit que le moteur respecte ce contrat (ou d'ajuster l'adaptateur en
-conséquence). La logique d'adaptateur est prouvée de bout en bout par des tests contre un moteur
-factice respectant exactement le contrat : `test_engine_talon.py` (TALON, CLI →
-`runs/<run>/findings.json`) et `test_engine_rest.py` (DRAKE & AUGUR, vrai serveur
-HTTP local sur les endpoints ci-dessous).
+conséquence). Les **5 moteurs** sont prouvés de bout en bout par des tests contre un moteur
+factice respectant exactement le contrat :
+- `test_engine_talon.py` — TALON (CLI → `runs/<run>/findings.json`),
+- `test_engine_rest.py` — DRAKE, AUGUR & WRAITH (vrai serveur HTTP local),
+- `test_engine_oracle.py` — ORACLE (faux paquet `oracle`, `python -m oracle.run`
+  → `report.json`).
 
 | Moteur | Transport | Appel | Entrée/Sortie attendue |
 |---|---|---|---|
@@ -14,7 +16,7 @@ HTTP local sur les endpoints ci-dessous).
 | **DRAKE** | REST `:8080` | `POST /api/v1/flows {input,target}` ; `GET /api/v1/health` | JSON `{assets:[{kind,value}], findings:[{title,severity,target,cvss,evidence}]}` |
 | **AUGUR** | REST/MCP `:3000` | `POST /api/operations {target,operation,intent}` ; `GET /api/health` | `{graph:{nodes:[{type,value,props}]}, findings:[{title,severity,target,cvss,cwe,evidence,remediation,pr_url?}]}` |
 | **WRAITH** | REST `:8787` | `POST /api/tasks {objective,target,workers,capture_traffic}` ; `GET /api/status` | `{asset_graph:{nodes:[{kind,label}]}, findings:[{title,severity,target,cvss,transcript,confirmed?}]}` |
-| **ORACLE** | module Python | `python -m oracle.run --target T --objective O --model-base-url U --model M --output D` | écrit `D/report.json` : `{vulnerabilities:[{name,severity,location,cvss,cwe,reasoning,verified}], attack_surface:[{kind,value}]}` |
+| **ORACLE** | module Python | `python -m oracle.run --target T --objective O --model-base-url U --model M --output D` (D **absolu** : le sous-process tourne dans `vendor/oracle/`) | écrit `D/report.json` : `{vulnerabilities:[{name,severity,location,cvss,cwe,reasoning,verified}], attack_surface:[{kind,value}]}` |
 
 ## Normalisation
 
