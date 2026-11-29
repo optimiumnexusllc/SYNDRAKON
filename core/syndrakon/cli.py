@@ -197,9 +197,11 @@ def cmd_run(s: Settings, objective: str, waves: int) -> int:
                     continue
         verified = [t for t in s.scope.allow if ownership.is_verified(t)]
         print(f"Preuve de propriété : {len(verified)}/{len(s.scope.allow)} cibles vérifiées")
+    from .store import Store
+    store = Store(d / "syndrakon.db")
     orch = Orchestrator(s.adapters, s.provider, s.scope, s.approvals, audit=audit,
                         ownership=ownership,
-                        require_ownership_proof=s.require_ownership_proof)
+                        require_ownership_proof=s.require_ownership_proof, store=store)
     orch.config_model = {"base_url": s.model_cfg.get("base_url"), "name": s.model_cfg.get("model")}
     print(f"Objective: {objective}\nTargets  : {s.scope.allow}\n")
     graph = orch.run_engagement(objective, waves=waves)

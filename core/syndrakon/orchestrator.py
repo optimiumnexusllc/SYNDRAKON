@@ -70,7 +70,8 @@ class Orchestrator:
                  scope: Scope, approvals: ApprovalQueue,
                  audit: AuditLog | None = None,
                  ownership: "OwnershipVerifier | None" = None,
-                 require_ownership_proof: bool = False) -> None:
+                 require_ownership_proof: bool = False,
+                 store=None) -> None:
         self.adapters = adapters
         self.llm = llm
         self.scope = scope
@@ -78,6 +79,7 @@ class Orchestrator:
         self.audit = audit or AuditLog()
         self.ownership = ownership
         self.require_ownership_proof = require_ownership_proof
+        self.store = store
         self.graph = AttackSurfaceGraph()
         self.config_model: dict = {}
         self.tools = ToolRegistry({a.name for a in adapters})
@@ -180,10 +182,14 @@ class Orchestrator:
 
     # --- engagement loop ---------------------------------------------------
     def run_engagement(self, objective: str, waves: int = 3) -> AttackSurfaceGraph:
+        if self.store:
+            self.store.save_engagement(self.scope)
         for w in range(waves):
             log.info("planning wave %d/%d", w + 1, waves)
             for task in self.plan(objective):
                 self.dispatch(task)
+        if self.store:
+            self.store.save_graph(self.scope.engagement_id, self.graph)
         return self.graph
 
 
