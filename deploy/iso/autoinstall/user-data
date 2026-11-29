@@ -1,0 +1,26 @@
+#cloud-config
+# SYNDRAKON appliance — Ubuntu Server autoinstall (cloud-init).
+# Set a real password hash:  mkpasswd -m sha-512   (then replace below).
+autoinstall:
+  version: 1
+  locale: fr_FR.UTF-8
+  keyboard: {layout: fr}
+  identity:
+    hostname: syndrakon
+    username: ops
+    # CHANGE ME — hash from `mkpasswd -m sha-512`
+    password: "$6$CHANGE_ME$REPLACE_WITH_A_REAL_SHA512_HASH"
+  ssh:
+    install-server: true
+    allow-pw: true
+  packages:
+    - git
+    - python3
+    - python3-pip
+    - docker.io
+  late-commands:
+    # install SYNDRAKON into the target system
+    - curtin in-target --target=/target -- bash -lc "git clone --recurse-submodules https://github.com/optimiumnexusllc/SYNDRAKON /opt/syndrakon || true"
+    - curtin in-target --target=/target -- bash -lc "cd /opt/syndrakon && ./install.sh --service || true"
+    # generate + apply system branding (shell/splash/GRUB) from config/branding.yaml
+    - curtin in-target --target=/target -- bash -lc "cd /opt/syndrakon && syndrakon appliance && ./deploy/appliance/apply-branding.sh --apply || true"

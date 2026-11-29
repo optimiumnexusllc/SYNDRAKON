@@ -64,6 +64,17 @@ Ce qui est modifié :
 > et sait **revenir en arrière** (`--revert`). Relisez toujours le dry-run avant `--apply`,
 > et testez sur une machine jetable avant une flotte.
 
+## Image ISO / appliance auto-installable
+
+Pour un déploiement clé en main sur matériel neuf, construisez une ISO brandée
+qui s'installe sans surveillance et applique le branding système au premier boot :
+
+```bash
+./deploy/iso/build-iso.sh --iso ubuntu-24.04-live-server-amd64.iso \
+                          --out syndrakon-appliance.iso
+```
+Détails et avertissements : [`deploy/iso/README.md`](../deploy/iso/README.md).
+
 ## Désinstallation
 
 ```bash
