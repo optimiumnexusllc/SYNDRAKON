@@ -85,8 +85,10 @@ def _doctor_exit(rows) -> int:
     return 1 if any(lvl == "fail" for lvl, _, _ in rows) else 0
 
 
-def cmd_doctor(s: Settings) -> int:
+def cmd_doctor(s: Settings, tools: bool = False) -> int:
     import shutil
+    if tools:
+        return _doctor_tools()
     root = Path.cwd()
     envp = root / ".env"
     rows = _doctor_rows(
@@ -113,6 +115,28 @@ def cmd_doctor(s: Settings) -> int:
     else:
         print("\n\033[1;32m✓ préflight OK — prêt (syndrakon run / serve).\033[0m")
     return code
+
+
+def _doctor_tools() -> int:
+    from .provision import PER_LAB, tool_status
+    rows = tool_status()
+    print("Outillage externe des labs (PATH) :\n")
+    cur = None
+    for dom, name, ok, role in rows:
+        if dom != cur:
+            print(f"  [{dom}]")
+            cur = dom
+        g = "\033[1;32m✓\033[0m" if ok else "\033[1;33m✗\033[0m"
+        print(f"     {g} {name:12s} {role}")
+    miss = [n for _, n, ok, _ in rows if not ok]
+    print(f"\n  par lab (installés dans leur lab) : {', '.join(PER_LAB)}")
+    if miss:
+        print(f"\n\033[1;33m! {len(miss)} outil(s) absent(s) : {', '.join(miss)}\033[0m")
+        print("  → provisionnez-les :  sudo ./deploy/provision/tools.sh   "
+              "(ou ./install.sh --with-tools)")
+    else:
+        print("\n\033[1;32m✓ tout l'outillage externe est présent.\033[0m")
+    return 0
 
 
 def cmd_tools(s: Settings) -> int:
@@ -336,7 +360,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="no-agpl drops copyleft (AGPL) engines")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check")
-    sub.add_parser("doctor")
+    p_doc = sub.add_parser("doctor")
+    p_doc.add_argument("--tools", action="store_true",
+                       help="vérifie l'outillage externe des labs")
     sub.add_parser("tools")
     sub.add_parser("defense")
     sub.add_parser("brand")
@@ -392,7 +418,7 @@ def main(argv: list[str] | None = None) -> int:
     s = Settings.load(args.config, profile=args.profile)
     return {
         "check": lambda: cmd_check(s),
-        "doctor": lambda: cmd_doctor(s),
+        "doctor": lambda: cmd_doctor(s, getattr(args, "tools", False)),
         "tools": lambda: cmd_tools(s),
         "run": lambda: cmd_run(s, args.objective, args.waves),
         "report": lambda: cmd_report(s, args.format),

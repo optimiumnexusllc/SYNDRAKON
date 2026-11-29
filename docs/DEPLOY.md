@@ -64,6 +64,24 @@ Ce qui est modifié :
 > et sait **revenir en arrière** (`--revert`). Relisez toujours le dry-run avant `--apply`,
 > et testez sur une machine jetable avant une flotte.
 
+## Outillage externe des labs (BTL2)
+
+SYNDRAKON réimplémente nativement la logique de la plupart des analyses, mais les
+adaptateurs de scanners (Nmap/Nikto/WPScan/OpenVAS) et certains labs s'appuient sur
+des binaires externes. Pour une station « tout installé » :
+
+```bash
+sudo ./deploy/provision/tools.sh      # apt + pipx + outils (Kali/Debian)
+# ou, inclus dans l'installation complète :
+sudo ./install.sh --all               # cœur + extras + OUTILLAGE + service + branding
+syndrakon doctor --tools              # inventaire présent/absent par domaine
+```
+
+Non couverts par conception : les outils **Windows** (Sysinternals, FLARE-VM, Splunk
+UF, client Velociraptor, agent CALDERA) s'installent sur les VM Windows ; RITA, Splunk,
+CALDERA et Empire s'installent dans leur lab respectif (25/28/30/26). FLOSS/capa
+(binaires Mandiant) sont indiqués par le script mais téléchargés manuellement.
+
 ## Préflight, secrets & modèle local
 
 - **Secrets forts** : `./install.sh` génère automatiquement des secrets aléatoires

@@ -7,6 +7,7 @@
 #   sudo ./install.sh --service       # + install & enable the systemd service
 #   sudo ./install.sh --appliance     # + generate system branding (dry-run)
 #   ./install.sh --all                # core + docker + service + appliance
+#   sudo ./install.sh --with-tools    # + provisionne l'outillage externe des labs (apt/pipx)
 #   ./install.sh --rotate-secrets     # regénère les secrets .env (neo4j/postgres)
 #
 # Idempotent. Safe to re-run. See docs/DEPLOY.md.
@@ -14,7 +15,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-WITH_DOCKER=0; WITH_SERVICE=0; WITH_APPLIANCE=0; ROTATE=0
+WITH_DOCKER=0; WITH_SERVICE=0; WITH_APPLIANCE=0; ROTATE=0; WITH_TOOLS=0
 c(){ printf '\033[%sm%s\033[0m\n' "$1" "$2"; }
 info(){ c "1;36" "→ $*"; }; ok(){ c "1;32" "✓ $*"; }
 warn(){ c "1;33" "! $*"; }; die(){ c "1;31" "✗ $*"; exit 1; }
@@ -23,7 +24,8 @@ while [ $# -gt 0 ]; do case "$1" in
   --with-docker) WITH_DOCKER=1; shift;;
   --service) WITH_SERVICE=1; shift;;
   --appliance) WITH_APPLIANCE=1; shift;;
-  --all) WITH_DOCKER=1; WITH_SERVICE=1; WITH_APPLIANCE=1; shift;;
+  --all) WITH_DOCKER=1; WITH_SERVICE=1; WITH_APPLIANCE=1; WITH_TOOLS=1; shift;;
+  --with-tools) WITH_TOOLS=1; shift;;
   --rotate-secrets) ROTATE=1; shift;;
   -h|--help) grep '^#' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
   *) die "flag inconnu: $1";;
@@ -69,9 +71,16 @@ set_env POSTGRES_PASSWORD "$(gen_secret)"
 
 # --- core -------------------------------------------------------------------
 info "installation de syndrakon-core"
-python3 -m pip install -e "$ROOT/core" --quiet --break-system-packages 2>/dev/null \
-  || python3 -m pip install -e "$ROOT/core" --quiet
+python3 -m pip install -e "$ROOT/core[malware]" --quiet --break-system-packages 2>/dev/null \
+  || python3 -m pip install -e "$ROOT/core[malware]" --quiet
 ok "syndrakon-core installé ($(syndrakon --help >/dev/null 2>&1 && echo 'CLI prête' || echo 'CLI via python -m'))"
+
+# --- outillage externe des labs ---------------------------------------------
+if [ "$WITH_TOOLS" = 1 ]; then
+  info "provisionnement de l'outillage externe des labs (deploy/provision/tools.sh)"
+  if [ "$(id -u)" = 0 ]; then bash "$ROOT/deploy/provision/tools.sh" || warn "provisioning partiel"
+  else warn "outillage apt non posé (lancez: sudo $ROOT/deploy/provision/tools.sh)"; fi
+fi
 
 # --- docker -----------------------------------------------------------------
 if [ "$WITH_DOCKER" = 1 ]; then
