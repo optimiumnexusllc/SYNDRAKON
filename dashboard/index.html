@@ -5,185 +5,118 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SYNDRAKON · Console</title>
 <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- white-label: when served by the API, these override the defaults below -->
+<link rel="stylesheet" href="/branding.css" onerror="this.remove()">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{
-  --obsidian:#080A0F;--abyss:#0E121B;--carbon:#141A26;--slate:#1C2433;--steel:#2A3446;
-  --fog:#8A97AD;--mist:#B9C3D6;--pearl:#EAF0FA;
-  --cyan:#22D3EE;--violet:#8B5CF6;--magenta:#EC4899;
-  --plasma:linear-gradient(135deg,#22D3EE 0%,#8B5CF6 52%,#EC4899 100%);
-  --critical:#FF3B5C;--high:#FF8A3D;--medium:#F5C542;--low:#35D8A6;--info:#22D3EE;
-  --success:#35D8A6;--warning:#F5C542;--danger:#FF3B5C;
-  --planner:#8B5CF6;--recon:#22D3EE;--exploit:#EC4899;--post:#FF8A3D;--remediate:#35D8A6;
-  --fdisplay:"Space Grotesk",Segoe UI,system-ui,sans-serif;
-  --fbody:"Inter",Segoe UI,system-ui,sans-serif;
-  --fmono:"JetBrains Mono",ui-monospace,monospace;
-  --r:14px;--rs:9px;--rl:20px;
-  --shadow:0 10px 40px -12px rgba(0,0,0,.65);
+  --sdk-obsidian:#080A0F;--sdk-abyss:#0E121B;--sdk-carbon:#141A26;--sdk-slate:#1C2433;
+  --sdk-steel:#2A3446;--sdk-fog:#8A97AD;--sdk-mist:#B9C3D6;--sdk-pearl:#EAF0FA;
+  --sdk-cyan:#22D3EE;--sdk-violet:#8B5CF6;--sdk-magenta:#EC4899;
+  --sdk-plasma:linear-gradient(135deg,#22D3EE 0%,#8B5CF6 52%,#EC4899 100%);
+  --sdk-critical:#FF3B5C;--sdk-high:#FF8A3D;--sdk-medium:#F5C542;--sdk-low:#35D8A6;--sdk-info:#22D3EE;
+  --r:14px;--rs:9px;--ease:cubic-bezier(.22,.61,.36,1);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
-body{background:
-    radial-gradient(1200px 600px at 85% -10%,rgba(139,92,246,.10),transparent 60%),
-    radial-gradient(900px 500px at -10% 110%,rgba(34,211,238,.08),transparent 60%),
-    var(--obsidian);
-  color:var(--pearl);font-family:var(--fbody);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
-a{color:inherit;text-decoration:none}
-.mono{font-family:var(--fmono)}
-.muted{color:var(--fog)}
-.sec{color:var(--mist)}
+body{background:var(--sdk-obsidian);color:var(--sdk-pearl);font-family:Inter,Segoe UI,system-ui,sans-serif;font-size:14px;overflow:hidden}
+#bg{position:fixed;inset:0;z-index:0;opacity:.5}
+.app{position:relative;z-index:1;display:grid;grid-template-columns:230px 1fr;height:100vh}
+a{color:inherit;text-decoration:none}.mono{font-family:JetBrains Mono,ui-monospace,monospace}
+.muted{color:var(--sdk-fog)}.sec{color:var(--sdk-mist)}
 
-/* ---------- Layout shell ---------- */
-.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
-.side{background:linear-gradient(180deg,var(--abyss),var(--obsidian));border-right:1px solid var(--steel);padding:20px 16px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:22px}
-.main{display:flex;flex-direction:column;min-width:0}
-
-/* ---------- Brand ---------- */
+/* sidebar */
+.side{background:linear-gradient(180deg,rgba(14,18,27,.9),rgba(8,10,15,.85));border-right:1px solid var(--sdk-steel);padding:20px 15px;display:flex;flex-direction:column;gap:20px;backdrop-filter:blur(10px)}
 .brand{display:flex;align-items:center;gap:11px}
-.brand svg{width:38px;height:38px;flex:none}
-.brand .bt{font-family:var(--fdisplay);font-weight:700;letter-spacing:2.5px;font-size:16px}
-.brand .bs{font-family:var(--fmono);font-size:8.5px;letter-spacing:1.6px;color:var(--fog);margin-top:1px}
+.brand svg,.brand img{width:40px;height:40px;flex:none}
+.brand .bt{font-family:Space Grotesk;font-weight:700;letter-spacing:2px;font-size:16px}
+.brand .bs{font-family:JetBrains Mono;font-size:8px;letter-spacing:1.3px;color:var(--sdk-fog);margin-top:2px}
+.nav{display:flex;flex-direction:column;gap:2px;overflow-y:auto}
+.nav a{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:var(--rs);color:var(--sdk-mist);font-weight:500;font-size:13.5px;cursor:pointer;transition:.18s var(--ease);position:relative}
+.nav a .ic{width:16px;text-align:center;opacity:.85}
+.nav a:hover{background:var(--sdk-slate);color:var(--sdk-pearl);transform:translateX(2px)}
+.nav a.on{background:rgba(139,92,246,.16);color:var(--sdk-pearl)}
+.nav a.on::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:3px;border-radius:3px;background:var(--sdk-plasma)}
+.nav .grp{font-size:9.5px;letter-spacing:1.3px;text-transform:uppercase;color:var(--sdk-fog);margin:12px 0 3px 12px}
+.side .foot{margin-top:auto;font-size:11px;color:var(--sdk-fog);border-top:1px solid var(--sdk-steel);padding-top:12px}
 
-/* ---------- Nav ---------- */
-.nav{display:flex;flex-direction:column;gap:3px}
-.nav a{display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:var(--rs);color:var(--mist);font-weight:500;font-size:13.5px;transition:.15s}
-.nav a .ic{width:17px;height:17px;opacity:.8}
-.nav a:hover{background:var(--slate);color:var(--pearl)}
-.nav a.on{background:rgba(139,92,246,.14);color:var(--pearl);box-shadow:inset 2px 0 0 var(--violet)}
-.nav .grp{font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--fog);margin:12px 0 4px 11px}
-
-.side .foot{margin-top:auto;font-size:11px;color:var(--fog);border-top:1px solid var(--steel);padding-top:14px}
-.side .foot b{color:var(--mist);font-weight:600}
-
-/* ---------- Topbar ---------- */
-.top{display:flex;align-items:center;gap:16px;padding:14px 22px;border-bottom:1px solid var(--steel);background:rgba(14,18,27,.6);backdrop-filter:blur(8px);position:sticky;top:0;z-index:20}
-.eng{display:flex;align-items:center;gap:10px}
-.eng .dot{width:8px;height:8px;border-radius:50%;background:var(--success);box-shadow:0 0 10px var(--success)}
-.eng .nm{font-family:var(--fdisplay);font-weight:600;letter-spacing:.4px}
-.eng .id{font-family:var(--fmono);font-size:11px;color:var(--fog)}
-.pill{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--steel);border-radius:999px;font-size:12px;font-weight:500;background:var(--carbon)}
+/* main */
+.main{display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.top{display:flex;align-items:center;gap:14px;padding:13px 24px;border-bottom:1px solid var(--sdk-steel);background:rgba(14,18,27,.55);backdrop-filter:blur(8px)}
+.top .pt{font-family:Space Grotesk;font-weight:600;font-size:16px;letter-spacing:.3px}
+.spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid var(--sdk-steel);border-radius:999px;font-size:12px;font-weight:500;background:var(--sdk-carbon)}
 .pill .d{width:7px;height:7px;border-radius:50%}
 .pill.armed{border-color:rgba(255,59,92,.4);color:#ffd9e0;background:rgba(255,59,92,.08)}
-.pill.armed .d{background:var(--critical);box-shadow:0 0 10px var(--critical);animation:pulse 1.6s infinite}
-.pill.safe{border-color:rgba(53,216,166,.4);color:#c9ffe9;background:rgba(53,216,166,.07)}
-.pill.safe .d{background:var(--success);box-shadow:0 0 10px var(--success)}
-.pill.model{border-color:rgba(34,211,238,.35);color:#cdf6ff}
-.pill.model .d{background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+.pill.armed .d{background:var(--sdk-critical);box-shadow:0 0 10px var(--sdk-critical);animation:pulse 1.6s infinite}
+.pill.model{border-color:rgba(34,211,238,.35);color:#cdf6ff}.pill.model .d{background:var(--sdk-cyan);box-shadow:0 0 10px var(--sdk-cyan)}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
-.spacer{flex:1}
-.op{display:flex;align-items:center;gap:9px}
-.op .av{width:30px;height:30px;border-radius:50%;background:var(--plasma);display:grid;place-items:center;font-weight:700;font-size:12px;color:#0b0b12}
+.av{width:30px;height:30px;border-radius:50%;background:var(--sdk-plasma);display:grid;place-items:center;font-weight:700;font-size:12px;color:#0b0b12}
 
-/* ---------- Scope strip ---------- */
-.scope{display:flex;align-items:center;gap:14px;padding:9px 22px;border-bottom:1px solid var(--steel);background:var(--abyss);font-size:12px}
-.scope .lbl{color:var(--fog);text-transform:uppercase;letter-spacing:1.2px;font-size:10px}
-.scope .tgt{font-family:var(--fmono);padding:3px 9px;border:1px solid var(--steel);border-radius:7px;background:var(--carbon);color:var(--mist)}
-.scope .tgt.block{border-color:rgba(255,59,92,.35);color:#ffb3c1}
+.scroll{overflow-y:auto;padding:22px 24px 48px;flex:1}
+.page{display:none;animation:fade .4s var(--ease)}
+.page.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
-/* ---------- Content ---------- */
-.content{padding:20px 22px 40px;display:flex;flex-direction:column;gap:18px}
-.row{display:grid;gap:16px}
-.row>*{min-width:0}
-.r-kpi{grid-template-columns:repeat(6,1fr)}
-.r-2{grid-template-columns:1.7fr 1fr}
-.r-2b{grid-template-columns:1.6fr 1fr}
+.row{display:grid;gap:16px}.row>*{min-width:0}
+.r6{grid-template-columns:repeat(6,1fr)}.r4{grid-template-columns:repeat(4,1fr)}
+.r3{grid-template-columns:repeat(3,1fr)}.r2{grid-template-columns:1.6fr 1fr}.r2e{grid-template-columns:1fr 1fr}
+.card{background:linear-gradient(180deg,var(--sdk-carbon),rgba(20,26,38,.7));border:1px solid var(--sdk-steel);border-radius:var(--r);box-shadow:0 10px 40px -14px rgba(0,0,0,.6);min-width:0}
+.card .hd{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--sdk-steel)}
+.card .hd h3{font-family:Space Grotesk;font-size:13px;font-weight:600;letter-spacing:.3px}
+.card .hd .tag{margin-left:auto;font-size:10.5px;color:var(--sdk-fog);font-family:JetBrains Mono}
+.card .bd{padding:15px 16px}
+.kpi{padding:16px;position:relative;overflow:hidden}
+.kpi .l{font-size:11px;color:var(--sdk-fog);text-transform:uppercase;letter-spacing:1px}
+.kpi .v{font-family:Space Grotesk;font-weight:600;font-size:30px;line-height:1.1;margin-top:5px}
+.kpi.ac::after{content:"";position:absolute;left:0;top:0;height:3px;width:100%;background:var(--sdk-plasma)}
+.sc{color:var(--sdk-critical)}.sh{color:var(--sdk-high)}.sm{color:var(--sdk-medium)}.sl{color:var(--sdk-low)}.si{color:var(--sdk-cyan)}
 
-.card{background:linear-gradient(180deg,var(--carbon),rgba(20,26,38,.75));border:1px solid var(--steel);border-radius:var(--r);box-shadow:var(--shadow);min-width:0}
-.card .hd{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--steel)}
-.card .hd h3{font-family:var(--fdisplay);font-size:13px;font-weight:600;letter-spacing:.4px}
-.card .hd .tag{margin-left:auto;font-size:10.5px;color:var(--fog);font-family:var(--fmono)}
-.card .bd{padding:14px 16px}
-
-/* KPI tiles */
-.kpi{padding:15px 16px;display:flex;flex-direction:column;gap:7px;position:relative;overflow:hidden}
-.kpi .k-l{font-size:11px;color:var(--fog);text-transform:uppercase;letter-spacing:1px}
-.kpi .k-v{font-family:var(--fdisplay);font-weight:600;font-size:30px;line-height:1}
-.kpi .k-s{font-size:11px;color:var(--fog)}
-.kpi .spark{position:absolute;right:10px;bottom:8px;opacity:.5}
-.kpi.accent::after{content:"";position:absolute;left:0;top:0;height:3px;width:100%;background:var(--plasma)}
-.sev-c{color:var(--critical)}.sev-h{color:var(--high)}.sev-m{color:var(--medium)}.sev-l{color:var(--low)}
-
-/* Swarm */
-.swarm{display:flex;flex-direction:column;gap:9px}
-.agent{display:flex;align-items:center;gap:11px;padding:10px 11px;border:1px solid var(--steel);border-radius:var(--rs);background:var(--slate)}
-.agent .role{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:15px;flex:none}
-.agent .meta{min-width:0;flex:1}
-.agent .meta .nm{font-weight:600;font-size:13px;display:flex;align-items:center;gap:7px}
-.agent .meta .st{font-size:11.5px;color:var(--fog);font-family:var(--fmono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bdot{width:7px;height:7px;border-radius:50%;flex:none}
-.run{background:var(--cyan);box-shadow:0 0 8px var(--cyan);animation:pulse 1.4s infinite}
-.wait{background:var(--medium)}
-.idle{background:var(--fog)}
-.done{background:var(--success)}
-
-/* graph */
-.graphwrap{position:relative;height:300px;border-radius:var(--rs);overflow:hidden;background:
-   radial-gradient(600px 300px at 60% 40%,rgba(139,92,246,.08),transparent 60%),var(--abyss)}
-.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:11px;color:var(--fog)}
-.legend span{display:inline-flex;align-items:center;gap:6px}
-.legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
-
-/* findings table */
+h2.sect{font-family:Space Grotesk;font-size:13px;color:var(--sdk-fog);text-transform:uppercase;letter-spacing:1.5px;margin:6px 0 12px}
 table{width:100%;border-collapse:collapse;font-size:12.5px}
-thead th{text-align:left;font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--fog);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--steel)}
-tbody td{padding:10px;border-bottom:1px solid rgba(42,52,70,.5);vertical-align:middle}
+thead th{text-align:left;font-size:10.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--sdk-fog);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--sdk-steel)}
+tbody td{padding:9px 10px;border-bottom:1px solid rgba(42,52,70,.5)}
 tbody tr:hover{background:rgba(28,36,51,.5)}
-.sev{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:11.5px}
-.sev .b{width:8px;height:8px;border-radius:2px}
-.badge{font-family:var(--fmono);font-size:10.5px;padding:2px 7px;border-radius:6px;border:1px solid var(--steel);color:var(--mist)}
-.badge.val{border-color:rgba(53,216,166,.4);color:#bdf6e2;background:rgba(53,216,166,.08)}
-.badge.poc{border-color:rgba(255,138,61,.4);color:#ffd9bd;background:rgba(255,138,61,.08)}
-.src{font-family:var(--fmono);font-size:11px;color:var(--fog)}
-.cvss{font-family:var(--fdisplay);font-weight:600}
+.sev{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:11px}.sev .b{width:8px;height:8px;border-radius:2px}
+.badge{font-family:JetBrains Mono;font-size:10.5px;padding:2px 7px;border-radius:6px;border:1px solid var(--sdk-steel);color:var(--sdk-mist)}
+.badge.ok{border-color:rgba(53,216,166,.4);color:#bdf6e2;background:rgba(53,216,166,.08)}
+.chip{display:inline-block;margin:3px 4px 3px 0;padding:4px 10px;border:1px solid var(--sdk-steel);border-radius:999px;font-size:11px;color:var(--sdk-mist);transition:.15s}
+.chip:hover{border-color:var(--sdk-violet);color:var(--sdk-pearl)}
+.btn{padding:8px 14px;border-radius:9px;border:1px solid var(--sdk-steel);background:var(--sdk-carbon);color:var(--sdk-mist);font-weight:600;font-size:12.5px;cursor:pointer;font-family:Inter;transition:.16s}
+.btn:hover{transform:translateY(-1px);border-color:var(--sdk-violet);color:var(--sdk-pearl)}
+.btn.pri{background:var(--sdk-plasma);color:#0b0b12;border:0}
+.term{font-family:JetBrains Mono;font-size:12px;line-height:1.7;background:var(--sdk-obsidian);border-radius:var(--rs);padding:12px 14px;height:190px;overflow-y:auto;border:1px solid var(--sdk-steel)}
+.term .t{color:var(--sdk-fog)}.ok{color:var(--sdk-low)}.warn{color:var(--sdk-medium)}.err{color:var(--sdk-critical)}
+.graphwrap{position:relative;height:280px;border-radius:var(--rs);overflow:hidden;background:radial-gradient(600px 300px at 60% 40%,rgba(139,92,246,.08),transparent 60%),var(--sdk-abyss)}
 
-/* approvals */
-.appr{display:flex;flex-direction:column;gap:10px}
-.appr .item{border:1px solid var(--steel);border-radius:var(--rs);padding:11px;background:var(--slate)}
-.appr .item .ti{font-weight:600;font-size:12.5px;margin-bottom:3px}
-.appr .item .cmd{font-family:var(--fmono);font-size:11px;color:var(--mist);background:var(--obsidian);border:1px solid var(--steel);border-radius:7px;padding:7px 9px;margin:7px 0;overflow-x:auto;white-space:nowrap}
-.appr .item .rk{font-size:11px;color:var(--fog);margin-bottom:2px}
-.btns{display:flex;gap:7px;margin-top:8px}
-.btn{flex:1;padding:7px;border-radius:8px;border:1px solid var(--steel);background:var(--carbon);color:var(--mist);font-weight:600;font-size:12px;cursor:pointer;font-family:var(--fbody);transition:.15s}
-.btn:hover{transform:translateY(-1px)}
-.btn.ok{border-color:rgba(53,216,166,.45);color:#bdf6e2;background:rgba(53,216,166,.1)}
-.btn.ok:hover{background:rgba(53,216,166,.2)}
-.btn.no{border-color:rgba(255,59,92,.4);color:#ffc0cc;background:rgba(255,59,92,.08)}
-.btn.no:hover{background:rgba(255,59,92,.18)}
-.resolved{opacity:.45;pointer-events:none}
+/* purple coverage ring */
+.ring{width:160px;height:160px;border-radius:50%;display:grid;place-items:center;margin:6px auto;
+  background:conic-gradient(var(--sdk-low) var(--pct,0%),var(--sdk-steel) 0);position:relative;transition:--pct 1s var(--ease)}
+.ring::after{content:"";position:absolute;inset:14px;border-radius:50%;background:var(--sdk-carbon)}
+.ring .n{position:relative;z-index:1;font-family:Space Grotesk;font-weight:700;font-size:34px}
 
-/* terminal */
-.term{font-family:var(--fmono);font-size:12px;line-height:1.7;background:var(--obsidian);border-radius:var(--rs);padding:12px 14px;height:210px;overflow-y:auto;border:1px solid var(--steel)}
-.term .ln{white-space:pre-wrap;word-break:break-word}
-.term .t{color:var(--fog)}
-.term .a-recon{color:var(--recon)}.term .a-exploit{color:var(--exploit)}
-.term .a-planner{color:var(--planner)}.term .a-post{color:var(--post)}.term .a-rem{color:var(--remediate)}
-.term .ok{color:var(--success)}.term .warn{color:var(--warning)}.term .err{color:var(--danger)}
-
-/* model card */
-.mstat{display:flex;flex-direction:column;gap:12px}
-.mrow{display:flex;justify-content:space-between;align-items:center;font-size:12.5px}
-.mrow .l{color:var(--fog)}
-.bar{height:7px;border-radius:5px;background:var(--slate);overflow:hidden}
-.bar>i{display:block;height:100%;background:var(--plasma)}
-.tk{font-family:var(--fdisplay);font-weight:600}
-
-/* source attribution footer */
-.srcfoot{font-size:11px;color:var(--fog);padding:4px 2px;display:flex;gap:16px;flex-wrap:wrap}
-.srcfoot b{color:var(--mist)}
-
-@media(max-width:1150px){.r-kpi{grid-template-columns:repeat(3,1fr)}.r-2,.r-2b{grid-template-columns:1fr}.app{grid-template-columns:1fr}.side{position:relative;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center}.nav{flex-direction:row;flex-wrap:wrap}.side .foot{display:none}}
+/* drop zone */
+.drop{border:2px dashed var(--sdk-steel);border-radius:var(--r);padding:34px;text-align:center;color:var(--sdk-fog);transition:.2s;cursor:pointer}
+.drop:hover,.drop.hover{border-color:var(--sdk-violet);background:rgba(139,92,246,.06);color:var(--sdk-mist)}
+input,select{background:var(--sdk-slate);border:1px solid var(--sdk-steel);border-radius:8px;color:var(--sdk-pearl);padding:9px 11px;font-family:Inter;font-size:13px;width:100%}
+input[type=color]{padding:3px;height:38px;cursor:pointer}
+label{font-size:11px;color:var(--sdk-fog);display:block;margin:0 0 5px 2px;text-transform:uppercase;letter-spacing:.6px}
+.field{margin-bottom:13px}
+.meter{height:7px;border-radius:5px;background:var(--sdk-slate);overflow:hidden}.meter>i{display:block;height:100%;background:var(--sdk-plasma)}
+pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border-radius:var(--rs);padding:13px;font-family:JetBrains Mono;font-size:11.5px;color:var(--sdk-mist);overflow:auto;white-space:pre-wrap}
+.flex{display:flex;gap:10px;align-items:center}.mt{margin-top:14px}.wrap{display:flex;flex-wrap:wrap;gap:8px}
+.statline{display:flex;justify-content:space-between;font-size:12.5px;padding:7px 0;border-bottom:1px solid rgba(42,52,70,.4)}
+@media(max-width:1050px){.app{grid-template-columns:1fr}.side{display:none}.r6,.r4,.r3,.r2,.r2e{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
+<canvas id="bg"></canvas>
 <div class="app">
-  <!-- SIDEBAR -->
   <aside class="side">
     <div class="brand">
-      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+      <svg id="logo" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
         <defs><linearGradient id="pl" x1="18" y1="18" x2="102" y2="102" gradientUnits="userSpaceOnUse">
-        <stop offset="0" stop-color="#22D3EE"/><stop offset="0.52" stop-color="#8B5CF6"/><stop offset="1" stop-color="#EC4899"/></linearGradient>
+        <stop offset="0" stop-color="#22D3EE"/><stop offset=".52" stop-color="#8B5CF6"/><stop offset="1" stop-color="#EC4899"/></linearGradient>
         <linearGradient id="ps" x1="18" y1="18" x2="102" y2="102" gradientUnits="userSpaceOnUse">
         <stop offset="0" stop-color="#22D3EE" stop-opacity=".16"/><stop offset=".52" stop-color="#8B5CF6" stop-opacity=".16"/><stop offset="1" stop-color="#EC4899" stop-opacity=".16"/></linearGradient></defs>
         <polygon points="112,60 86,105 34,105 8,60 34,15 86,15" fill="url(#ps)" stroke="#2A3446" stroke-width="2"/>
@@ -193,288 +126,299 @@ tbody tr:hover{background:rgba(28,36,51,.5)}
         <circle cx="60" cy="60" r="5.5" fill="#0E121B" stroke="url(#pl)" stroke-width="3"/>
         <circle cx="86" cy="15" r="3.2" fill="#EC4899"/><circle cx="34" cy="105" r="3.2" fill="#22D3EE"/><circle cx="8" cy="60" r="3.2" fill="#8B5CF6"/>
       </svg>
-      <div><div class="bt">SYNDRAKON</div><div class="bs">OPTIMIUM NEXUS</div></div>
+      <div><div class="bt" id="brandName">SYNDRAKON</div><div class="bs" id="brandOrg">OPTIMIUM NEXUS</div></div>
     </div>
-
-    <nav class="nav">
-      <a class="on" href="#">◆ &nbsp;Vue d'ensemble</a>
-      <a href="#">⬡ &nbsp;Engagements</a>
-      <a href="#">⌬ &nbsp;Surface d'attaque</a>
-      <div class="grp">Opérations</div>
-      <a href="#">⬢ &nbsp;Essaim d'agents</a>
-      <a href="#">⚑ &nbsp;Findings</a>
-      <a href="#">⏸ &nbsp;File d'approbation</a>
-      <a href="#">▤ &nbsp;Trafic enregistré</a>
+    <nav class="nav" id="nav">
+      <a data-p="overview" class="on"><span class="ic">◆</span>Vue d'ensemble</a>
+      <div class="grp">Offensif</div>
+      <a data-p="purple"><span class="ic">⬡</span>Purple · couverture</a>
+      <a data-p="vulns"><span class="ic">⌬</span>Vulnérabilités</a>
+      <a data-p="reports"><span class="ic">▤</span>Rapports</a>
+      <div class="grp">Défensif (BTL)</div>
+      <a data-p="malware"><span class="ic">⬢</span>Analyse malware</a>
+      <a data-p="hunting"><span class="ic">◎</span>Threat hunting</a>
+      <a data-p="siem"><span class="ic">▦</span>SIEM</a>
       <div class="grp">Système</div>
-      <a href="#">◉ &nbsp;Modèles locaux</a>
-      <a href="#">⟐ &nbsp;Adaptateurs d'outils</a>
-      <a href="#">⚙ &nbsp;Scope &amp; garde-fous</a>
+      <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-
-    <div class="foot">
-      <b>v0.9.0 · syndrakon-core</b><br>
-      5 adaptateurs chargés<br>
-      <span style="color:var(--low)">● </span>Modèle local connecté
-    </div>
+    <div class="foot"><b id="brandVer">v0.11.0</b><br><span class="sl">●</span> modèle local connecté</div>
   </aside>
 
-  <!-- MAIN -->
   <div class="main">
-    <!-- topbar -->
     <div class="top">
-      <div class="eng">
-        <span class="dot"></span>
-        <div>
-          <div class="nm">Engagement : Acme Corp — External</div>
-          <div class="id">ENG-2026-0481 · autorisé jusqu'au 2026-12-15 · RoE signées</div>
-        </div>
-      </div>
+      <div class="pt" id="pageTitle">Vue d'ensemble</div>
       <div class="spacer"></div>
       <span class="pill armed"><span class="d"></span>Exploitation ARMÉE</span>
       <span class="pill model"><span class="d"></span>vLLM · Qwen2.5-72B</span>
-      <div class="op"><div class="av">ON</div></div>
+      <div class="av">ON</div>
     </div>
+    <div class="scroll">
 
-    <!-- scope strip -->
-    <div class="scope">
-      <span class="lbl">Périmètre autorisé</span>
-      <span class="tgt">acme-corp.example</span>
-      <span class="tgt">*.acme-corp.example</span>
-      <span class="tgt">203.0.113.0/24</span>
-      <span class="lbl" style="margin-left:10px">Exclu</span>
-      <span class="tgt block">prod-pay.acme-corp.example</span>
-      <span class="spacer" style="flex:1"></span>
-      <span class="mono muted">scope-guard : <span style="color:var(--low)">actif</span> · 0 violation</span>
-    </div>
+      <!-- OVERVIEW -->
+      <section class="page on" id="overview">
+        <div class="row r6" style="margin-bottom:16px">
+          <div class="card kpi ac"><div class="l">Actifs</div><div class="v" data-count="148">0</div></div>
+          <div class="card kpi"><div class="l">Agents</div><div class="v si" data-count="7">0</div></div>
+          <div class="card kpi"><div class="l">Critiques</div><div class="v sc" data-count="3">0</div></div>
+          <div class="card kpi"><div class="l">Élevés</div><div class="v sh" data-count="9">0</div></div>
+          <div class="card kpi"><div class="l">Approbations</div><div class="v sm" data-count="4">0</div></div>
+          <div class="card kpi"><div class="l">Couverture</div><div class="v sl" data-count="100" data-suffix="%">0</div></div>
+        </div>
+        <div class="row r2" style="margin-bottom:16px">
+          <div class="card"><div class="hd"><h3>Graphe de surface d'attaque</h3><span class="tag">source unifiée</span></div>
+            <div class="bd"><div class="graphwrap"><canvas id="graph"></canvas></div></div></div>
+          <div class="card"><div class="hd"><h3>Essaim d'agents</h3><span class="tag">planner → workers</span></div>
+            <div class="bd" id="swarm"></div></div>
+        </div>
+        <div class="card"><div class="hd"><h3>Flux d'opérations · trafic enregistré</h3><span class="tag">tout tracé</span></div>
+          <div class="bd"><div class="term" id="term"></div></div></div>
+      </section>
 
-    <div class="content">
-      <!-- KPIs -->
-      <div class="row r-kpi">
-        <div class="card kpi accent"><div class="k-l">Actifs cartographiés</div><div class="k-v">148</div><div class="k-s">+23 en 2 h</div></div>
-        <div class="card kpi"><div class="k-l">Agents actifs</div><div class="k-v" style="color:var(--cyan)">7<span style="font-size:15px;color:var(--fog)">/12</span></div><div class="k-s">1 planner · 6 workers</div></div>
-        <div class="card kpi"><div class="k-l">Critiques</div><div class="k-v sev-c">3</div><div class="k-s">validés par PoC</div></div>
-        <div class="card kpi"><div class="k-l">Élevés</div><div class="k-v sev-h">9</div><div class="k-s">2 en validation</div></div>
-        <div class="card kpi"><div class="k-l">Approbations</div><div class="k-v" style="color:var(--medium)" id="apprCount">4</div><div class="k-s">en attente d'opérateur</div></div>
-        <div class="card kpi"><div class="k-l">Coût LLM</div><div class="k-v" style="font-size:24px">0,00&nbsp;$</div><div class="k-s">local · 1,9 M tokens</div></div>
-      </div>
+      <!-- PURPLE -->
+      <section class="page" id="purple">
+        <div class="row r3" style="margin-bottom:16px">
+          <div class="card"><div class="hd"><h3>Couverture ATT&CK</h3><span class="tag">attaque → détection</span></div>
+            <div class="bd" style="text-align:center"><div class="ring" id="ring"><div class="n">100%</div></div>
+            <div class="muted" style="font-size:12px">techniques exercées détectées</div></div></div>
+          <div class="card" style="grid-column:span 2"><div class="hd"><h3>Boucle purple</h3><span class="tag">chaque attaque produit sa défense</span></div>
+            <div class="bd">
+              <div class="statline"><span class="muted">Techniques exercées</span><b>T1190 · T1552.005 · T1572 · T1595</b></div>
+              <div class="statline"><span class="muted">Détectées</span><b class="sl">4 / 4</b></div>
+              <div class="statline"><span class="muted">Angles morts</span><b class="sl">0</b></div>
+              <div class="statline" style="border:0"><span class="muted">Détections générées auto</span><b>0</b></div>
+              <div class="wrap mt" id="attchips"></div>
+            </div></div>
+        </div>
+        <div class="card"><div class="hd"><h3>Émulation d'adversaire (plan CALDERA)</h3><span class="tag">validation de détection</span></div>
+          <div class="bd"><table><thead><tr><th>Technique</th><th>Ability</th><th>Télémétrie</th><th>Détecté</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">T1190</td><td>Exploit web app</td><td class="mono">web</td><td><span class="badge ok">oui</span></td></tr>
+            <tr><td class="mono">T1552.005</td><td>Cloud metadata theft</td><td class="mono">proxy</td><td><span class="badge ok">oui</span></td></tr>
+            <tr><td class="mono">T1572</td><td>Protocol tunneling</td><td class="mono">edr</td><td><span class="badge ok">oui</span></td></tr>
+            <tr><td class="mono">T1595</td><td>Active scanning</td><td class="mono">web</td><td><span class="badge ok">oui</span></td></tr>
+          </tbody></table></div></div>
+      </section>
 
-      <!-- graph + swarm -->
-      <div class="row r-2">
-        <div class="card">
-          <div class="hd"><h3>Graphe de surface d'attaque</h3><span class="tag">source unifiée · graphe d'actifs</span></div>
+      <!-- VULNS -->
+      <section class="page" id="vulns">
+        <div class="row r4" style="margin-bottom:16px" id="scanners"></div>
+        <div class="card"><div class="hd"><h3>Backlog de remédiation</h3><span class="tag">priorité × SLA</span></div>
+          <div class="bd" style="padding:4px 6px 10px"><table>
+          <thead><tr><th>Sév.</th><th>Vulnérabilité</th><th>Cible</th><th>Priorité</th><th>SLA</th><th>Statut</th></tr></thead>
+          <tbody>
+            <tr><td><span class="sev sc"><span class="b" style="background:var(--sdk-critical)"></span>CRIT</span></td><td>Injection SQL → RCE</td><td class="mono">api/v2/orders</td><td><b>95</b></td><td class="sc">7 j</td><td><span class="badge">en cours</span></td></tr>
+            <tr><td><span class="sev sc"><span class="b" style="background:var(--sdk-critical)"></span>CRIT</span></td><td>Clé AWS exposée</td><td class="mono">legacy-sync</td><td><b>90</b></td><td class="sc">7 j</td><td><span class="badge ok">PR ouverte</span></td></tr>
+            <tr><td><span class="sev sh"><span class="b" style="background:var(--sdk-high)"></span>HIGH</span></td><td>SSRF → métadonnées</td><td class="mono">img/resize</td><td><b>72</b></td><td class="sh">30 j</td><td><span class="badge">triage</span></td></tr>
+          </tbody></table></div></div>
+      </section>
+
+      <!-- REPORTS -->
+      <section class="page" id="reports">
+        <div class="card"><div class="hd"><h3>Génération de rapport</h3><span class="tag">multi-format</span></div>
           <div class="bd">
-            <div class="graphwrap"><canvas id="graph"></canvas></div>
-            <div class="legend">
-              <span><i style="background:var(--cyan)"></i>Hôte</span>
-              <span><i style="background:var(--violet)"></i>Service</span>
-              <span><i style="background:var(--magenta)"></i>Vulnérabilité</span>
-              <span><i style="background:var(--post)"></i>Identifiant</span>
-              <span><i style="background:var(--low)"></i>Accès obtenu</span>
-            </div>
-          </div>
-        </div>
+            <div class="wrap"><button class="btn pri" onclick="pickFmt('html',this)">HTML</button>
+            <button class="btn" onclick="pickFmt('md',this)">Markdown</button>
+            <button class="btn" onclick="pickFmt('json',this)">JSON</button>
+            <button class="btn" onclick="pickFmt('sarif',this)">SARIF 2.1.0</button></div>
+            <p class="muted mt" style="font-size:12px">Format sélectionné : <b id="fmtLabel" class="sec">HTML</b> — thémé par le white-label actif. <span class="mono">syndrakon report --format html</span></p>
+            <pre class="code mt" id="reportPreview"></pre>
+          </div></div>
+      </section>
 
-        <div class="card">
-          <div class="hd"><h3>Essaim d'agents</h3><span class="tag">planner → workers</span></div>
-          <div class="bd swarm">
-            <div class="agent"><div class="role" style="background:rgba(139,92,246,.15);color:var(--planner)">⬡</div>
-              <div class="meta"><div class="nm">Planner <span class="bdot run"></span></div><div class="st">orchestre 6 branches · dual-graph</div></div></div>
-            <div class="agent"><div class="role" style="background:rgba(34,211,238,.13);color:var(--recon)">◎</div>
-              <div class="meta"><div class="nm">Recon-1 <span class="bdot run"></span></div><div class="st">[ORACLE] amass + httpx → 23 sous-dom.</div></div></div>
-            <div class="agent"><div class="role" style="background:rgba(34,211,238,.13);color:var(--recon)">◎</div>
-              <div class="meta"><div class="nm">Recon-2 <span class="bdot run"></span></div><div class="st">[AUGUR] nuclei · 185k règles</div></div></div>
-            <div class="agent"><div class="role" style="background:rgba(236,72,153,.13);color:var(--exploit)">⚔</div>
-              <div class="meta"><div class="nm">Exploit-1 <span class="bdot wait"></span></div><div class="st">[TALON] attend approbation · sqli</div></div></div>
-            <div class="agent"><div class="role" style="background:rgba(236,72,153,.13);color:var(--exploit)">⚔</div>
-              <div class="meta"><div class="nm">Exploit-2 <span class="bdot run"></span></div><div class="st">[WRAITH] valide PoC · CVE-2026-3312</div></div></div>
-            <div class="agent"><div class="role" style="background:rgba(255,138,61,.13);color:var(--post)">⌖</div>
-              <div class="meta"><div class="nm">Post-1 <span class="bdot wait"></span></div><div class="st">[DRAKE] attend approbation · pivot</div></div></div>
-            <div class="agent"><div class="role" style="background:rgba(53,216,166,.13);color:var(--remediate)">✚</div>
-              <div class="meta"><div class="nm">CodeFix <span class="bdot idle"></span></div><div class="st">[AUGUR] prêt · ouvre PR correctifs</div></div></div>
-          </div>
+      <!-- MALWARE -->
+      <section class="page" id="malware">
+        <div class="row r2" style="margin-bottom:16px">
+          <div class="card"><div class="hd"><h3>Analyse de fichier</h3><span class="tag">statique · sans exécution</span></div>
+            <div class="bd"><div class="drop" id="drop" onclick="demoMalware()">⬡ Déposez un fichier (PE / PDF / Office / shellcode)<br><span class="mono" style="font-size:11px">ou cliquez pour analyser un échantillon de démo</span></div>
+            <div id="mwout"></div></div></div>
+          <div class="card"><div class="hd"><h3>Modules</h3><span class="tag">BTL2</span></div>
+            <div class="bd wrap">
+              <span class="chip">hashing & strings</span><span class="chip">YARA + YarGen</span><span class="chip">PE / .NET</span>
+              <span class="chip">PDF</span><span class="chip">Office (OLE/OOXML)</span><span class="chip">shellcode</span>
+              <span class="chip">PowerShell deobf.</span><span class="chip">process monitor</span><span class="chip">Hexclave</span>
+            </div></div>
         </div>
-      </div>
+      </section>
 
-      <!-- findings + approvals -->
-      <div class="row r-2b">
-        <div class="card">
-          <div class="hd"><h3>Findings</h3><span class="tag">validés en priorité · 12 ouverts</span></div>
-          <div class="bd" style="padding:4px 6px 10px">
-            <table>
-              <thead><tr><th>Sév.</th><th>Vulnérabilité</th><th>Cible</th><th>Source</th><th>CVSS</th><th>Statut</th></tr></thead>
-              <tbody>
-                <tr><td><span class="sev sev-c"><span class="b" style="background:var(--critical)"></span>CRIT</span></td>
-                  <td>Injection SQL authentifiée → RCE</td><td class="mono">api.acme-corp.example/v2/orders</td><td class="src">WRAITH</td><td class="cvss sev-c">9.8</td><td><span class="badge val">validé · PoC</span></td></tr>
-                <tr><td><span class="sev sev-c"><span class="b" style="background:var(--critical)"></span>CRIT</span></td>
-                  <td>Désérialisation non sûre</td><td class="mono">portal.acme-corp.example</td><td class="src">TALON</td><td class="cvss sev-c">9.1</td><td><span class="badge val">validé · PoC</span></td></tr>
-                <tr><td><span class="sev sev-c"><span class="b" style="background:var(--critical)"></span>CRIT</span></td>
-                  <td>Clé AWS exposée (dépôt public)</td><td class="mono">github.com/acme/legacy-sync</td><td class="src">AUGUR</td><td class="cvss sev-c">9.4</td><td><span class="badge val">validé</span></td></tr>
-                <tr><td><span class="sev sev-h"><span class="b" style="background:var(--high)"></span>HIGH</span></td>
-                  <td>SSRF → métadonnées cloud</td><td class="mono">img.acme-corp.example/resize</td><td class="src">ORACLE</td><td class="cvss sev-h">8.6</td><td><span class="badge poc">en validation</span></td></tr>
-                <tr><td><span class="sev sev-h"><span class="b" style="background:var(--high)"></span>HIGH</span></td>
-                  <td>IDOR sur facturation</td><td class="mono">api.acme-corp.example/v2/invoices</td><td class="src">TALON</td><td class="cvss sev-h">7.7</td><td><span class="badge val">validé</span></td></tr>
-                <tr><td><span class="sev sev-m"><span class="b" style="background:var(--medium)"></span>MED</span></td>
-                  <td>En-têtes de sécurité manquants</td><td class="mono">*.acme-corp.example</td><td class="src">AUGUR</td><td class="cvss sev-m">5.3</td><td><span class="badge">ouvert</span></td></tr>
-              </tbody>
-            </table>
-          </div>
+      <!-- HUNTING -->
+      <section class="page" id="hunting">
+        <div class="row r2e" style="margin-bottom:16px">
+          <div class="card"><div class="hd"><h3>Détection de beacon (RITA)</h3><span class="tag">régularité temporelle</span></div>
+            <div class="bd">
+              <div class="statline"><span class="mono">10.0.0.5 → c2.evil</span><b class="sc">beacon · 0.94</b></div>
+              <canvas id="beacon" height="90" style="width:100%;margin-top:10px"></canvas>
+              <div class="muted" style="font-size:11px;margin-top:6px">intervalle médian 60s · jitter 0.03 · taille constante</div>
+            </div></div>
+          <div class="card"><div class="hd"><h3>Analyse de logs Linux</h3><span class="tag">auth / syslog</span></div>
+            <div class="bd"><table><tbody>
+              <tr><td><span class="sev sc"><span class="b" style="background:var(--sdk-critical)"></span></span></td><td>Succès après 6 échecs — 203.0.113.9</td><td class="mono">T1110</td></tr>
+              <tr><td><span class="sev sh"><span class="b" style="background:var(--sdk-high)"></span></span></td><td>Bruteforce SSH (6 échecs)</td><td class="mono">T1110</td></tr>
+              <tr><td><span class="sev sl"><span class="b" style="background:var(--sdk-low)"></span></span></td><td>Élévation sudo</td><td class="mono">T1548</td></tr>
+            </tbody></table></div></div>
         </div>
+        <div class="card"><div class="hd"><h3>Hunts système & C2</h3><span class="tag">Win/Linux · Empire · Chainsaw</span></div>
+          <div class="bd wrap">
+            <span class="chip">masquerade svchost · T1036.005</span><span class="chip">Run key · T1547.001</span>
+            <span class="chip">authorized_keys · T1098.004</span><span class="chip">Empire URI · T1071.001</span>
+            <span class="chip">pivot chisel · T1572</span><span class="chip">hunt-at-scale (fleet)</span>
+          </div></div>
+      </section>
 
-        <div class="card">
-          <div class="hd"><h3>File d'approbation</h3><span class="tag">human-in-the-loop</span></div>
-          <div class="bd appr" id="apprList">
-            <div class="item" data-appr>
-              <div class="ti">Exploit-1 · exécuter l'exploitation SQLi</div>
-              <div class="rk">Agent : TALON · impact : écriture BD possible · risque : moyen</div>
-              <div class="cmd">sqlmap -u "https://api.acme-corp.example/v2/orders?id=1" --batch --risk 2 --dump -T users</div>
-              <div class="btns"><button class="btn ok" onclick="resolve(this,'approuvé')">Approuver</button>
-              <button class="btn" onclick="resolve(this,'suspendu')">Suspendre</button>
-              <button class="btn no" onclick="resolve(this,'refusé')">Refuser</button></div>
-            </div>
-            <div class="item" data-appr>
-              <div class="ti">Post-1 · pivot réseau interne</div>
-              <div class="rk">Agent : DRAKE · impact : mouvement latéral · risque : élevé</div>
-              <div class="cmd">chisel client 203.0.113.17:8443 R:socks # via hôte compromis</div>
-              <div class="btns"><button class="btn ok" onclick="resolve(this,'approuvé')">Approuver</button>
-              <button class="btn" onclick="resolve(this,'suspendu')">Suspendre</button>
-              <button class="btn no" onclick="resolve(this,'refusé')">Refuser</button></div>
-            </div>
-            <div class="item" data-appr>
-              <div class="ti">CodeFix · ouvrir une PR de remédiation</div>
-              <div class="rk">Agent : AUGUR · impact : dépôt client · risque : faible</div>
-              <div class="cmd">gh pr create --repo acme/portal --title "fix: unsafe deserialization"</div>
-              <div class="btns"><button class="btn ok" onclick="resolve(this,'approuvé')">Approuver</button>
-              <button class="btn" onclick="resolve(this,'suspendu')">Suspendre</button>
-              <button class="btn no" onclick="resolve(this,'refusé')">Refuser</button></div>
-            </div>
-            <div class="item" data-appr>
-              <div class="ti">Recon-2 · scan OpenVAS complet /24</div>
-              <div class="rk">Agent : AUGUR · impact : bruit réseau · risque : faible</div>
-              <div class="cmd">gvm-cli --scan 203.0.113.0/24 --profile full-and-fast</div>
-              <div class="btns"><button class="btn ok" onclick="resolve(this,'approuvé')">Approuver</button>
-              <button class="btn" onclick="resolve(this,'suspendu')">Suspendre</button>
-              <button class="btn no" onclick="resolve(this,'refusé')">Refuser</button></div>
-            </div>
-          </div>
+      <!-- SIEM -->
+      <section class="page" id="siem">
+        <div class="card" style="margin-bottom:16px"><div class="hd"><h3>Recherche SIEM</h3><span class="tag">source= field=</span></div>
+          <div class="bd"><div class="flex"><input id="q" placeholder="source=web url=admin" value="source=web"><button class="btn pri" onclick="runSearch()">Rechercher</button></div>
+          <div id="searchres" class="mt"></div></div></div>
+        <div class="row r2e">
+          <div class="card"><div class="hd"><h3>Top src_ip</h3><span class="tag">stats</span></div><div class="bd" id="stats"></div></div>
+          <div class="card"><div class="hd"><h3>Détections ATT&CK chargées</h3><span class="tag">couverture</span></div>
+            <div class="bd wrap"><span class="chip">T1190</span><span class="chip">T1595</span><span class="chip">T1572</span><span class="chip">T1552.005</span><span class="chip">T1552.001</span></div></div>
         </div>
-      </div>
+      </section>
 
-      <!-- terminal + model -->
-      <div class="row r-2b">
-        <div class="card">
-          <div class="hd"><h3>Flux d'opérations · trafic enregistré</h3><span class="tag">capture intégrale · tout tracé</span></div>
-          <div class="bd" style="padding:12px 14px"><div class="term" id="term"></div></div>
+      <!-- WHITE-LABEL -->
+      <section class="page" id="whitelabel">
+        <div class="row r2e">
+          <div class="card"><div class="hd"><h3>Éditeur white-label</h3><span class="tag">aperçu en direct</span></div>
+            <div class="bd">
+              <div class="field"><label>Nom du produit</label><input id="wlName" value="SYNDRAKON" oninput="applyWL()"></div>
+              <div class="field"><label>Tagline</label><input id="wlTag" value="Unified Autonomous Offensive Intelligence" oninput="applyWL()"></div>
+              <div class="field"><label>Organisation</label><input id="wlOrg" value="OPTIMIUM NEXUS LLC" oninput="applyWL()"></div>
+              <div class="row r3">
+                <div class="field"><label>Plasma 1</label><input type="color" id="wlC1" value="#22D3EE" oninput="applyWL()"></div>
+                <div class="field"><label>Plasma 2</label><input type="color" id="wlC2" value="#8B5CF6" oninput="applyWL()"></div>
+                <div class="field"><label>Plasma 3</label><input type="color" id="wlC3" value="#EC4899" oninput="applyWL()"></div>
+              </div>
+              <button class="btn" onclick="resetWL()">Réinitialiser</button>
+            </div></div>
+          <div class="card"><div class="hd"><h3>config/branding.yaml</h3><span class="tag">à copier</span></div>
+            <div class="bd"><pre class="code" id="wlYaml"></pre>
+            <p class="muted mt" style="font-size:11.5px">Posez ce fichier, servez la console via l'API : tout le produit (console + rapports) se rebrande.</p></div></div>
         </div>
-        <div class="card">
-          <div class="hd"><h3>Modèle local</h3><span class="tag">aucune donnée ne sort</span></div>
-          <div class="bd mstat">
-            <div class="mrow"><span class="l">Fournisseur</span><span class="mono">vLLM · 0.6.x</span></div>
-            <div class="mrow"><span class="l">Modèle</span><span class="mono">Qwen2.5-72B-Instruct</span></div>
-            <div class="mrow"><span class="l">Repli</span><span class="mono">Ollama · llama3.1:70b</span></div>
-            <div>
-              <div class="mrow"><span class="l">VRAM</span><span>68 / 80 Go</span></div>
-              <div class="bar"><i style="width:85%"></i></div>
-            </div>
-            <div>
-              <div class="mrow"><span class="l">Débit</span><span class="tk">42 tok/s</span></div>
-              <div class="bar"><i style="width:60%"></i></div>
-            </div>
-            <div class="mrow"><span class="l">Contexte</span><span class="mono">32 768</span></div>
-            <div class="mrow"><span class="l">Requêtes (24 h)</span><span class="tk">8 417</span></div>
-          </div>
-        </div>
-      </div>
+      </section>
 
-      <div class="srcfoot">
-        <span><b>Moteurs SYNDRAKON —</b></span>
-        <span><b>DRAKE</b> : engagement réseau généraliste &amp; pivot</span>
-        <span><b>TALON</b> : apps web / API &amp; PoC validés</span>
-        <span><b>AUGUR</b> : recon→remédiation &amp; PR de correctifs</span>
-        <span><b>WRAITH</b> : exploration dual-graph &amp; capture de trafic</span>
-        <span><b>ORACLE</b> : testeur approfondi « niveau humain »</span>
-      </div>
     </div>
   </div>
 </div>
 
 <script>
-/* ---- approval resolution ---- */
-function resolve(btn,verdict){
-  const item=btn.closest('[data-appr]');
-  item.classList.add('resolved');
-  item.querySelector('.btns').innerHTML='<span class="mono" style="color:var(--fog);font-size:12px">→ '+verdict+' · '+new Date().toLocaleTimeString('fr-FR')+'</span>';
-  const c=document.getElementById('apprCount');
-  c.textContent=Math.max(0,parseInt(c.textContent)-1);
-  log('a-planner','planner','approbation '+verdict+' enregistrée par opérateur',verdict==='approuvé'?'ok':(verdict==='refusé'?'err':'warn'));
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const css=k=>getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+
+/* ---- white-label: fetch branding when served by the API ---- */
+fetch('/api/branding').then(r=>r.ok?r.json():null).then(b=>{if(b)applyBrand(b)}).catch(()=>{});
+function applyBrand(b){
+  $('#brandName').textContent=b.short_name||b.product_name;
+  $('#brandOrg').textContent=(b.org||'').toUpperCase();
+  document.title=(b.product_name||'SYNDRAKON')+' · Console';
+  if(b.colors)for(const[k,v]of Object.entries(b.colors))document.documentElement.style.setProperty('--sdk-'+k,v);
+  if(b.plasma)document.documentElement.style.setProperty('--sdk-plasma',b.plasma);
 }
 
-/* ---- live operations feed ---- */
-const term=document.getElementById('term');
-function log(cls,who,msg,kind){
-  const t=new Date().toLocaleTimeString('fr-FR');
-  const k=kind?(' <span class="'+kind+'">['+kind.toUpperCase()+']</span>'):'';
-  const ln=document.createElement('div');
-  ln.className='ln';
-  ln.innerHTML='<span class="t">'+t+'</span> <span class="'+cls+'">'+who+'</span> '+msg+k;
-  term.appendChild(ln);term.scrollTop=term.scrollHeight;
-  while(term.children.length>120)term.removeChild(term.firstChild);
-}
-const feed=[
- ['a-recon','recon-1','httpx → 23 hôtes vivants sur *.acme-corp.example',''],
- ['a-recon','recon-2','nuclei : 6 templates positifs, 2 à valider','warn'],
- ['a-exploit','exploit-2','PoC CVE-2026-3312 confirmé sur portal (deserialization)','ok'],
- ['a-planner','planner','branche exploit-1 mise en pause → file d\'approbation',''],
- ['a-recon','recon-1','amass : nouveau sous-domaine legacy-sync.acme-corp.example',''],
- ['a-exploit','exploit-2','extraction limitée (5 lignes) pour preuve, pas de dump massif','ok'],
- ['a-post','post-1','hôte 203.0.113.17 : shell obtenu (www-data)','ok'],
- ['a-planner','planner','scope-guard : cible hors périmètre ignorée (prod-pay)','warn'],
- ['a-rem','codefix','correctif généré pour deserialization → PR en attente d\'appro',''],
- ['a-recon','recon-2','secret scan : clé AWS AKIA… dans historique git','err'],
- ['a-exploit','exploit-1','sqlmap en attente — nécessite approbation opérateur','warn'],
- ['a-planner','planner','worker transcripts partagés : dédoublonnage de 3 branches',''],
-];
-let fi=0;
-['a-planner','planner','SYNDRAKON core en ligne · 5 adaptateurs · modèle local vLLM',''].length;
-log('a-planner','planner','SYNDRAKON core en ligne · 5 adaptateurs · modèle vLLM local','ok');
-setInterval(()=>{const f=feed[fi%feed.length];log(f[0],f[1],f[2],f[3]);fi++;},2600);
+/* ---- routing ---- */
+const titles={overview:'Vue d\'ensemble',purple:'Purple · couverture',vulns:'Vulnérabilités',reports:'Rapports',malware:'Analyse malware',hunting:'Threat hunting',siem:'SIEM',whitelabel:'White-label'};
+$('#nav').addEventListener('click',e=>{const a=e.target.closest('a[data-p]');if(!a)return;
+  $$('.nav a').forEach(x=>x.classList.remove('on'));a.classList.add('on');
+  const p=a.dataset.p;$$('.page').forEach(x=>x.classList.remove('on'));$('#'+p).classList.add('on');
+  $('#pageTitle').textContent=titles[p];if(p==='overview')startCounters();if(p==='purple')setRing(100);if(p==='hunting')drawBeacon();if(p==='reports')pickFmt('html');});
 
-/* ---- attack surface graph ---- */
-const cv=document.getElementById('graph');
-function sizeCanvas(){const r=cv.parentElement.getBoundingClientRect();cv.width=r.width*devicePixelRatio;cv.height=r.height*devicePixelRatio;}
-sizeCanvas();window.addEventListener('resize',()=>{sizeCanvas();});
-const ctx=cv.getContext('2d');
-const COL={host:'#22D3EE',svc:'#8B5CF6',vuln:'#EC4899',cred:'#FF8A3D',access:'#35D8A6'};
-let nodes=[],edges=[];
-function build(){
-  nodes=[];edges=[];
-  const W=cv.width,H=cv.height,cx=W*0.5,cy=H*0.5;
-  nodes.push({x:cx,y:cy,r:9*devicePixelRatio,c:COL.svc,t:'root'});
-  const types=['host','host','host','svc','svc','vuln','vuln','cred','svc','host','vuln','access','svc','host'];
-  for(let i=0;i<types.length;i++){
-    const a=(i/types.length)*Math.PI*2+0.4, rad=(Math.min(W,H)*0.33)*(0.55+Math.random()*0.5);
-    nodes.push({x:cx+Math.cos(a)*rad,y:cy+Math.sin(a)*rad,r:(5+Math.random()*3)*devicePixelRatio,c:COL[types[i]],t:types[i],a,rad,ba:a});
-  }
-  for(let i=1;i<nodes.length;i++){edges.push([0,i]);if(i>1&&Math.random()<0.4)edges.push([i,1+Math.floor(Math.random()*(i-1))]);}
-}
-build();
-let tck=0;
-function draw(){
-  tck+=0.004;
-  const W=cv.width,H=cv.height,cx=W*0.5,cy=H*0.5;
-  ctx.clearRect(0,0,W,H);
-  for(let i=1;i<nodes.length;i++){const n=nodes[i];n.a=n.ba+Math.sin(tck+i)*0.05;n.x=cx+Math.cos(n.a)*n.rad;n.y=cy+Math.sin(n.a)*n.rad;}
-  ctx.lineWidth=1*devicePixelRatio;
-  edges.forEach(([a,b])=>{const n1=nodes[a],n2=nodes[b];
-    const g=ctx.createLinearGradient(n1.x,n1.y,n2.x,n2.y);g.addColorStop(0,n1.c+'55');g.addColorStop(1,n2.c+'22');
-    ctx.strokeStyle=g;ctx.beginPath();ctx.moveTo(n1.x,n1.y);ctx.lineTo(n2.x,n2.y);ctx.stroke();});
-  nodes.forEach((n,i)=>{
-    ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,Math.PI*2);
-    ctx.fillStyle=n.c;ctx.shadowColor=n.c;ctx.shadowBlur=(i===0?18:8)*devicePixelRatio;ctx.fill();ctx.shadowBlur=0;
-    if(n.t==='vuln'){ctx.beginPath();ctx.arc(n.x,n.y,n.r+5*devicePixelRatio*(0.6+0.4*Math.sin(tck*7+i)),0,Math.PI*2);ctx.strokeStyle=n.c+'66';ctx.stroke();}
-  });
-  requestAnimationFrame(draw);
-}
-draw();
+/* ---- animated counters ---- */
+function startCounters(){$$('#overview [data-count]').forEach(el=>{const t=+el.dataset.count,s=el.dataset.suffix||'';let n=0;
+  const step=Math.max(1,Math.ceil(t/40));clearInterval(el._i);el._i=setInterval(()=>{n=Math.min(t,n+step);el.textContent=n+s;if(n>=t)clearInterval(el._i);},18);});}
+
+/* ---- swarm ---- */
+const agents=[['⬡','planner','Planner','orchestre 6 branches · dual-graph','var(--sdk-violet)'],
+['◎','recon','Recon-1','amass + httpx → 23 sous-dom.','var(--sdk-cyan)'],
+['◎','recon','Recon-2','nuclei · 185k règles','var(--sdk-cyan)'],
+['⚔','exploit','Exploit-1','attend approbation · sqli','var(--sdk-magenta)'],
+['⚔','exploit','Exploit-2','valide PoC · CVE-2026-3312','var(--sdk-magenta)'],
+['✚','rem','CodeFix','prêt · ouvre PR correctifs','var(--sdk-low)']];
+$('#swarm').innerHTML=agents.map(a=>`<div class="statline"><span class="flex"><span style="color:${a[4]};width:20px">${a[0]}</span><b>${a[2]}</b></span><span class="muted mono" style="font-size:11px">${a[3]}</span></div>`).join('');
+
+/* ---- ops terminal ---- */
+const term=$('#term');const feed=[['recon-1','httpx → 23 hôtes vivants','t'],['recon-2','nuclei : 6 templates positifs','warn'],['exploit-2','PoC CVE-2026-3312 confirmé','ok'],['planner','branche exploit-1 → file d\'approbation','t'],['purple','T1572 exercé → détection validée','ok'],['augur','secret scan : clé AWS exposée','err'],['codefix','correctif généré → PR en attente','t']];
+let fi=0;function log(w,m,k){const t=new Date().toLocaleTimeString('fr-FR');const d=document.createElement('div');d.innerHTML=`<span class="t">${t}</span> <span class="si">${w}</span> ${m} ${k&&k!=='t'?'<span class="'+k+'">['+k.toUpperCase()+']</span>':''}`;term.appendChild(d);term.scrollTop=term.scrollHeight;while(term.children.length>80)term.removeChild(term.firstChild);}
+log('planner','console en ligne · 5 moteurs · modèle local','ok');setInterval(()=>{const f=feed[fi++%feed.length];log(f[0],f[1],f[2]);},2400);
+
+/* ---- attack graph ---- */
+const cv=$('#graph'),ctx=cv.getContext('2d');let nodes=[],edges=[],tck=0;
+function sizeG(){const r=cv.parentElement.getBoundingClientRect();cv.width=r.width*devicePixelRatio;cv.height=r.height*devicePixelRatio;}
+function buildG(){sizeG();const W=cv.width,H=cv.height,cx=W/2,cy=H/2;nodes=[{x:cx,y:cy,r:9*devicePixelRatio,c:css('--sdk-violet'),ba:0,rad:0}];
+  const C=[css('--sdk-cyan'),css('--sdk-violet'),css('--sdk-magenta'),css('--sdk-high'),css('--sdk-low')];
+  for(let i=0;i<14;i++){const a=i/14*6.28+.4,rad=Math.min(W,H)*.33*(.55+Math.random()*.5);nodes.push({ba:a,rad,r:(5+Math.random()*3)*devicePixelRatio,c:C[i%5],x:cx+Math.cos(a)*rad,y:cy+Math.sin(a)*rad});}
+  edges=[];for(let i=1;i<nodes.length;i++){edges.push([0,i]);if(i>1&&Math.random()<.4)edges.push([i,1+(Math.random()*(i-1)|0)]);}}
+function drawG(){if(!cv.width)return;tck+=.004;const W=cv.width,H=cv.height,cx=W/2,cy=H/2;ctx.clearRect(0,0,W,H);
+  for(let i=1;i<nodes.length;i++){const n=nodes[i];const a=n.ba+Math.sin(tck+i)*.05;n.x=cx+Math.cos(a)*n.rad;n.y=cy+Math.sin(a)*n.rad;}
+  ctx.lineWidth=devicePixelRatio;edges.forEach(([a,b])=>{const p=nodes[a],q=nodes[b];const g=ctx.createLinearGradient(p.x,p.y,q.x,q.y);g.addColorStop(0,p.c+'55');g.addColorStop(1,q.c+'22');ctx.strokeStyle=g;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();});
+  nodes.forEach((n,i)=>{ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,6.28);ctx.fillStyle=n.c;ctx.shadowColor=n.c;ctx.shadowBlur=(i===0?18:8)*devicePixelRatio;ctx.fill();ctx.shadowBlur=0;});
+  requestAnimationFrame(drawG);}
+buildG();drawG();addEventListener('resize',buildG);
+
+/* ---- plasma particle background ---- */
+const bg=$('#bg'),bx=bg.getContext('2d');let pts=[];
+function sizeB(){bg.width=innerWidth;bg.height=innerHeight;pts=[];for(let i=0;i<60;i++)pts.push({x:Math.random()*bg.width,y:Math.random()*bg.height,vx:(Math.random()-.5)*.25,vy:(Math.random()-.5)*.25});}
+function drawB(){bx.clearRect(0,0,bg.width,bg.height);const C=[css('--sdk-cyan'),css('--sdk-violet'),css('--sdk-magenta')];
+  pts.forEach((p,i)=>{p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>bg.width)p.vx*=-1;if(p.y<0||p.y>bg.height)p.vy*=-1;
+    for(let j=i+1;j<pts.length;j++){const q=pts[j],d=Math.hypot(p.x-q.x,p.y-q.y);if(d<120){bx.strokeStyle=C[i%3]+'14';bx.lineWidth=1;bx.beginPath();bx.moveTo(p.x,p.y);bx.lineTo(q.x,q.y);bx.stroke();}}
+    bx.fillStyle=C[i%3]+'66';bx.beginPath();bx.arc(p.x,p.y,1.5,0,6.28);bx.fill();});
+  requestAnimationFrame(drawB);}
+sizeB();drawB();addEventListener('resize',sizeB);
+
+/* ---- purple ring ---- */
+function setRing(p){const r=$('#ring');r.style.setProperty('--pct',p+'%');r.querySelector('.n').textContent=p+'%';}
+const attck=['T1190 Exploit public app','T1552.005 Cloud metadata','T1572 Protocol tunneling','T1595 Active scanning'];
+$('#attchips').innerHTML=attck.map(t=>`<span class="chip">✓ ${t}</span>`).join('');
+
+/* ---- scanners ---- */
+const scanners=[['NMAP','découverte active','up'],['OpenVAS','scan réseau','..'],['Nikto','serveur web','..'],['WPScan','WordPress','..'],['NSE','scripts nmap','up']];
+$('#scanners').innerHTML=scanners.slice(0,4).map(s=>`<div class="card kpi"><div class="l">${s[0]}</div><div class="v" style="font-size:16px;margin-top:8px">${s[1]}</div><div class="muted mono" style="font-size:11px;margin-top:6px">${s[2]==='up'?'<span class=sl>● prêt</span>':'<span class=muted>○ non installé</span>'}</div></div>`).join('');
+
+/* ---- malware demo ---- */
+function demoMalware(){$('#mwout').innerHTML=`<div class="mt">
+  <div class="statline"><span class="muted">Type</span><b>PE (exécutable Windows)</b></div>
+  <div class="statline"><span class="muted">SHA256</span><span class="mono" style="font-size:11px">a1b2…c7ff</span></div>
+  <div class="statline"><span class="muted">Entropie</span><b class="sh">7.4 (empaqueté)</b></div>
+  <div class="statline"><span class="muted">.NET / CLR</span><b>non</b></div>
+  <div class="statline" style="border:0"><span class="muted">Sévérité</span><b class="sc">CRITICAL</b></div>
+  <div class="wrap mt"><span class="chip">process-injection</span><span class="chip">dynamic-resolution</span><span class="chip">anti-debug</span></div>
+  <pre class="code mt">rule sdk_generated {
+  strings:
+    $s0 = "VirtualAllocEx"
+    $s1 = "http://c2.example/beacon"
+  condition:
+    1 of them
+}</pre></div>`;}
+
+/* ---- siem search ---- */
+const EV=[{src:'1.1.1.1',url:'/login'},{src:'1.1.1.1',url:'/admin'},{src:'1.1.1.1',url:'/login'},{src:'2.2.2.2',url:'/home'}];
+function runSearch(){const q=$('#q').value;const f={};q.split(/\s+/).forEach(t=>{const[k,v]=t.split('=');if(k&&v&&k!=='source')f[k]=v;});
+  const res=EV.filter(e=>Object.entries(f).every(([k,v])=>String(e[k]||'').includes(v)));
+  $('#searchres').innerHTML=`<table><thead><tr><th>src_ip</th><th>url</th></tr></thead><tbody>${res.map(e=>`<tr><td class=mono>${e.src}</td><td class=mono>${e.url}</td></tr>`).join('')}</tbody></table><p class="muted mt" style="font-size:11px">${res.length} événement(s)</p>`;}
+const counts={};EV.forEach(e=>counts[e.src]=(counts[e.src]||0)+1);
+$('#stats').innerHTML=Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="statline"><span class="mono">${k}</span><div style="flex:1;margin:0 12px"><div class="meter"><i style="width:${v/4*100}%"></i></div></div><b>${v}</b></div>`).join('');
+runSearch();
+
+/* ---- beacon chart ---- */
+function drawBeacon(){const c=$('#beacon');if(!c)return;c.width=c.clientWidth*devicePixelRatio;c.height=90*devicePixelRatio;const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
+  x.strokeStyle=css('--sdk-magenta');x.lineWidth=2*devicePixelRatio;for(let i=0;i<10;i++){const px=(i/9)*c.width;x.beginPath();x.moveTo(px,c.height);x.lineTo(px,c.height*.25);x.stroke();x.fillStyle=css('--sdk-cyan');x.beginPath();x.arc(px,c.height*.25,3*devicePixelRatio,0,6.28);x.fill();}}
+
+/* ---- reports ---- */
+const samples={html:'<!DOCTYPE html>\n<h1>SYNDRAKON — Rapport</h1>\n<!-- thémé par le white-label -->',
+md:'# Rapport d\'engagement — ENG-2026-0481\n\n## Synthèse\n- Critiques : 3\n\n## Couverture MITRE ATT&CK\n- T1190 — Exploit Public-Facing Application',
+json:'{\n  "engagement": "ENG-2026-0481",\n  "summary": { "findings": 12 }\n}',
+sarif:'{\n  "version": "2.1.0",\n  "runs": [{ "tool": { "driver": { "name": "SYNDRAKON" }}}]\n}'};
+function pickFmt(f,btn){$('#fmtLabel').textContent=f.toUpperCase();$('#reportPreview').textContent=samples[f];if(btn){$$('#reports .btn').forEach(b=>b.classList.remove('pri'));btn.classList.add('pri');}}
+
+/* ---- white-label live editor ---- */
+function applyWL(){const n=$('#wlName').value,o=$('#wlOrg').value,c1=$('#wlC1').value,c2=$('#wlC2').value,c3=$('#wlC3').value;
+  $('#brandName').textContent=n;$('#brandOrg').textContent=o.toUpperCase();
+  const pl=`linear-gradient(135deg,${c1} 0%,${c2} 52%,${c3} 100%)`;
+  const r=document.documentElement.style;r.setProperty('--sdk-cyan',c1);r.setProperty('--sdk-violet',c2);r.setProperty('--sdk-magenta',c3);r.setProperty('--sdk-plasma',pl);
+  $('#wlYaml').textContent=`product_name: "${n}"\ntagline: "${$('#wlTag').value}"\norg: "${o}"\ncolors:\n  cyan: "${c1}"\n  violet: "${c2}"\n  magenta: "${c3}"`;
+  buildG();}
+function resetWL(){$('#wlName').value='SYNDRAKON';$('#wlOrg').value='OPTIMIUM NEXUS LLC';$('#wlTag').value='Unified Autonomous Offensive Intelligence';$('#wlC1').value='#22D3EE';$('#wlC2').value='#8B5CF6';$('#wlC3').value='#EC4899';applyWL();}
+
+startCounters();applyWL();
 </script>
 </body>
 </html>
