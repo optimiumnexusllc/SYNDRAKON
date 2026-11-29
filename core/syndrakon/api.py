@@ -12,6 +12,9 @@ Run::
 """
 from __future__ import annotations
 
+import base64
+import json
+import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -19,16 +22,44 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from . import __version__, reporting
 from .branding import load_brand
 from .config import Settings
+from .defense import DetectionEngine, analyze_beacons
+from .defense.attack_mapping import technique_for_finding
+from .defense.malware import analyze as malware_analyze
+from .defense.models import Event
+from .defense.scanners import SCANNERS, get_scanner
+from .defense.siem import EventStore
+from .defense.siem_apps import SearchApp
 from .safety.approvals import Verdict
+from .safety.scope import Scope
+from .store import Store
+from .tools.registry import ToolRegistry
 
 DASHBOARD = Path(__file__).resolve().parents[2] / "dashboard"
 
-app = FastAPI(title="SYNDRAKON", version="0.1.0",
+app = FastAPI(title="SYNDRAKON", version=__version__,
               description="Unified Autonomous Offensive Intelligence")
 settings = Settings.load()
 brand = load_brand()
+store = Store(os.environ.get("SYNDRAKON_DB", "runs/console.db"))
+
+
+def _finding(f) -> dict:
+    tech = technique_for_finding(f)
+    return {"id": f.id, "title": f.title, "severity": f.severity.label,
+            "status": f.status.value, "target": f.target, "source": f.source,
+            "cvss": f.cvss, "cwe": f.cwe, "confidence": f.confidence,
+            "technique": tech[0] if tech else None}
+
+
+def _scope_of(eid: str) -> Scope:
+    for e in store.engagements():
+        if e["id"] == eid:
+            return Scope(eid, allow=json.loads(e["allow"] or "[]"),
+                         deny=json.loads(e["deny"] or "[]"))
+    return Scope(eid, allow=[])
 
 
 @app.get("/api/branding")
@@ -63,10 +94,103 @@ def status() -> dict:
     }
 
 
+@app.get("/api/engagements")
+def engagements() -> list[dict]:
+    return store.engagements()
+
+
+@app.get("/api/engagements/{eid}/findings")
+def findings(eid: str) -> list[dict]:
+    return [_finding(f) for f in store.findings(eid)]
+
+
+@app.get("/api/engagements/{eid}/graph")
+def engagement_graph(eid: str) -> dict:
+    return store.load_graph(eid).to_json()
+
+
+@app.get("/api/engagements/{eid}/report")
+def report(eid: str, format: str = "json") -> Response:
+    if format not in ("md", "json", "sarif", "html"):
+        raise HTTPException(400, "format: md|json|sarif|html")
+    body = reporting.render(store.load_graph(eid), _scope_of(eid), format)
+    media = {"md": "text/markdown", "json": "application/json",
+             "sarif": "application/json", "html": "text/html"}[format]
+    return Response(body, media_type=media)
+
+
 @app.get("/api/graph")
 def graph() -> dict:
-    # In a live deployment this reads the orchestrator's shared graph.
-    return {"nodes": [], "edges": [], "counts": {"assets": 0, "findings": 0}}
+    engs = store.engagements()
+    return store.load_graph(engs[0]["id"]).to_json() if engs else \
+        {"nodes": [], "edges": [], "counts": {"assets": 0, "findings": 0}}
+
+
+@app.get("/api/tools")
+def tools() -> list[dict]:
+    reg = ToolRegistry({a.name for a in settings.adapters})
+    return [{"key": t.key, "name": t.name, "category": t.category,
+             "engines": list(t.engines), "requires_approval": t.requires_approval}
+            for t in reg.all()]
+
+
+@app.get("/api/scanners")
+def scanners() -> list[dict]:
+    out = []
+    for name in SCANNERS:
+        sc = get_scanner(name)
+        out.append({"name": name, "binary": sc.binary, "available": _safe(sc.available)})
+    return out
+
+
+@app.get("/api/defense")
+def defense() -> dict:
+    eng = DetectionEngine()
+    return {"detections": len(eng.detections),
+            "attack_coverage": sorted(eng.coverage())}
+
+
+class BeaconReq(BaseModel):
+    connections: list[dict]
+
+
+@app.post("/api/hunting/beacons")
+def hunting_beacons(req: BeaconReq) -> list[dict]:
+    return [{"src": b.src, "dst": b.dst, "interval_s": b.interval_s,
+             "jitter": b.jitter, "score": b.score, "is_beacon": b.is_beacon}
+            for b in analyze_beacons(req.connections)]
+
+
+class SearchReq(BaseModel):
+    events: list[dict] = []
+    query: str = ""
+
+
+@app.post("/api/siem/search")
+def siem_search(req: SearchReq) -> dict:
+    es = EventStore()
+    for e in req.events:
+        es.ingest(Event(e.get("source", "web"), {k: v for k, v in e.items() if k != "source"}))
+    app_ = SearchApp(es)
+    results = app_.search(req.query) if req.query else es.query()
+    return {"count": len(results),
+            "events": [{"source": ev.source, **ev.fields} for ev in results[:200]]}
+
+
+class MalwareReq(BaseModel):
+    data_b64: str
+
+
+@app.post("/api/malware/analyze")
+def malware(req: MalwareReq) -> dict:
+    try:
+        data = base64.b64decode(req.data_b64)
+    except Exception:
+        raise HTTPException(400, "data_b64 invalide")
+    res = malware_analyze(data)
+    t = res["triage"]
+    t["severity"] = t["severity"].name if hasattr(t["severity"], "name") else t["severity"]
+    return res
 
 
 @app.get("/api/approvals")
