@@ -21,6 +21,6 @@ autoinstall:
   late-commands:
     # install SYNDRAKON into the target system
     - curtin in-target --target=/target -- bash -lc "git clone --recurse-submodules https://github.com/optimiumnexusllc/SYNDRAKON /opt/syndrakon || true"
-    - curtin in-target --target=/target -- bash -lc "cd /opt/syndrakon && ./install.sh --service || true"
+    - curtin in-target --target=/target -- bash -lc "cd /opt/syndrakon && ./install.sh --service --with-tools || true"
     # generate + apply system branding (shell/splash/GRUB) from config/branding.yaml
     - curtin in-target --target=/target -- bash -lc "cd /opt/syndrakon && syndrakon appliance && ./deploy/appliance/apply-branding.sh --apply || true"

@@ -11,7 +11,7 @@ cd SYNDRAKON
 ./install.sh                 # cœur + config (sans root)
 ./install.sh --with-docker   # + pile docker (console :8900)
 sudo ./install.sh --service  # + service systemd
-sudo ./install.sh --all      # tout (docker + service + branding système dry-run)
+sudo ./install.sh --all      # tout-en-un (extras + outillage labs + docker + service + branding)
 ```
 
 `install.sh` est **idempotent** : il crée `.env`, `config/syndrakon.yaml` et

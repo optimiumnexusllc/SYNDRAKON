@@ -12,6 +12,7 @@
     syndrakon_root: /opt/syndrakon
     syndrakon_repo: "https://github.com/optimiumnexusllc/SYNDRAKON.git"
     syndrakon_version: main
+    provision_lab_tools: true           # pose l'outillage des labs (apt/pipx)
     apply_system_branding: false        # true = shell/splash/GRUB (boot path!)
 
   tasks:
@@ -29,12 +30,24 @@
       register: clone
       ignore_errors: true          # private engine mirrors may be unreachable
 
-    - name: Run installer (core + systemd service)
+    - name: Run installer (core + extras + lab tools + systemd service + secrets)
       ansible.builtin.command:
-        cmd: "./install.sh --service"
+        cmd: "./install.sh --service{{ ' --with-tools' if provision_lab_tools | bool else '' }}"
         chdir: "{{ syndrakon_root }}"
       args:
         creates: /etc/systemd/system/syndrakon.service
+
+    - name: Preflight (syndrakon doctor)
+      ansible.builtin.command:
+        cmd: "syndrakon doctor"
+        chdir: "{{ syndrakon_root }}"
+      register: doctor
+      failed_when: false
+      changed_when: false
+
+    - name: Show preflight result
+      ansible.builtin.debug:
+        var: doctor.stdout_lines
 
     - name: Generate system branding artifacts (dry-run safe)
       ansible.builtin.command:
