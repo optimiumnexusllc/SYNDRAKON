@@ -15,10 +15,11 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from .branding import load_brand
 from .config import Settings
 from .safety.approvals import Verdict
 
@@ -27,6 +28,17 @@ DASHBOARD = Path(__file__).resolve().parents[2] / "dashboard"
 app = FastAPI(title="SYNDRAKON", version="0.1.0",
               description="Unified Autonomous Offensive Intelligence")
 settings = Settings.load()
+brand = load_brand()
+
+
+@app.get("/api/branding")
+def branding() -> dict:
+    return brand.to_json()
+
+
+@app.get("/branding.css")
+def branding_css() -> Response:
+    return Response(brand.to_css(), media_type="text/css")
 
 
 class Decision(BaseModel):

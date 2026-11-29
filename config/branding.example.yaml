@@ -1,0 +1,34 @@
+# ============================================================================
+# SYNDRAKON — White-label configuration (example)
+# Copy to config/branding.yaml and edit. Everything is optional; omitted keys
+# keep the SYNDRAKON defaults. Drives the console and the HTML reports.
+# ============================================================================
+
+product_name: "SYNDRAKON"
+short_name:   "SYNDRAKON"
+tagline:      "Unified Autonomous Offensive Intelligence"
+org:          "OPTIMIUM NEXUS LLC"
+
+# Served paths (put your own assets under brand/ and point here).
+logo:    "/brand/syndrakon-logo.svg"
+favicon: "/brand/favicon.svg"
+mark:    "/brand/syndrakon-mark.svg"
+
+# Any subset of the palette. Change the three plasma accents to re-skin entirely.
+colors:
+  obsidian: "#080A0F"
+  cyan:     "#22D3EE"
+  violet:   "#8B5CF6"
+  magenta:  "#EC4899"
+  # severities
+  critical: "#FF3B5C"
+  high:     "#FF8A3D"
+  medium:   "#F5C542"
+  low:      "#35D8A6"
+  info:     "#22D3EE"
+
+# Example of a full re-skin (uncomment and set product_name):
+# product_name: "ACME RedShield"
+# tagline: "Autonomous Security Validation"
+# org: "ACME Security"
+# colors: { cyan: "#00E5FF", violet: "#3D5AFE", magenta: "#FF4081" }

@@ -6,7 +6,7 @@
 <i>Plateforme agentique unifiée de pentest autonome — auto-hébergée, modèle local d'abord.</i></p>
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/status-v0.9.0%20·%20alpha-8B5CF6">
+  <img alt="status" src="https://img.shields.io/badge/status-v0.10.0%20·%20alpha-8B5CF6">
   <img alt="license" src="https://img.shields.io/badge/core-Apache--2.0-22D3EE">
   <img alt="models" src="https://img.shields.io/badge/models-Ollama%20·%20vLLM-EC4899">
   <img alt="self-hosted" src="https://img.shields.io/badge/self--hosted-100%25-35D8A6">
@@ -49,7 +49,8 @@ sont fusionnés dans le graphe de surface d'attaque unifié.
 - **Corrélation des findings** — déduplication inter-moteurs ; un finding confirmé par plusieurs moteurs gagne en sévérité/statut et en **confiance**.
 - **Preuve de propriété** — avant toute action intrusive, la cible doit être prouvée possédée (jeton **DNS TXT** ou fichier **HTTP**). `syndrakon challenge` / `verify`.
 - **Analyse des chemins d'attaque** — routes entrée → actif critique (crown jewel) sur le graphe, classées par risque, avec « maillon faible » à casser.
-- **Reporting** — Markdown, JSON et **SARIF 2.1.0** (code-scanning), avec mapping **MITRE ATT&CK**.
+- **Reporting** — Markdown, JSON, **SARIF 2.1.0** (code-scanning) et **HTML brandé**, avec mapping **MITRE ATT&CK**.
+- **White-label** — un seul fichier `config/branding.yaml` rebrande tout le produit (nom, tagline, couleurs, logo) ; sert la console (`/api/branding`, `/branding.css`) et les rapports HTML. `syndrakon brand`.
 - **Journal d'audit inviolable** — chaque décision de périmètre, verdict d'approbation et dispatch est **chaîné par hash** (toute altération est détectée) dans `runs/<eng>/audit.jsonl`.
 - **Double approbation (four-eyes)** — les actions CRITICAL exigent deux approbateurs distincts.
 - **Profils** — `full` (5 moteurs) ou **`no-agpl`** (exclut le moteur copyleft pour un produit 100 % propriétaire).
@@ -61,7 +62,7 @@ sont fusionnés dans le graphe de surface d'attaque unifié.
 
 SYNDRAKON intègre un sous-système **blue team** pour fermer la boucle attaque → défense :
 
-- **Tier 1 — fondations** — SIEM minimal + moteur de détection (règles mappées **MITRE ATT&CK**, dont celles qui repèrent les techniques des moteurs offensifs), réponse à incident **PICERL**, threat intelligence (IOC), analyse de phishing. `syndrakon defense`.
+- **Tier 1 — fondations (BTL1)** — SIEM + moteur de détection (règles **MITRE ATT&CK**), réponse à incident **PICERL**, threat intelligence (**pyramid of pain**, extraction IOC, STIX-lite), **analyse d'authentification email** (SPF/DKIM/DMARC + headers), **forensic** (timeline MAC, hashset, double-extension), analyse de phishing. `syndrakon defense`.
 - **Tier 2 — avancé** — gestion de vulnérabilités (priorisation + SLA), **détection-as-code Sigma** (import/export + exécution), threat hunting ATT&CK, et une **suite d'analyse de malware statique** : hashing/strings, YARA + **YarGen-lite**, **PE** (+.NET, constructs), **PDF**, **Office** (OLE/OOXML macros), **shellcode**, **PowerShell** (déobfuscation), monitoring de processus (Sysmon/Sysinternals). `syndrakon malware <fichier>`. Sans exécution ; parsers lourds en extra `[malware]`.
 - **Tier 3 — bouclage purple** — chaque technique offensive est mappée ATT&CK, **génère et valide sa détection**, avec rapport de couverture et génération automatique pour les angles morts (`PurpleLoop`).
 

@@ -64,6 +64,19 @@ def cmd_tools(s: Settings) -> int:
     return 0
 
 
+def cmd_brand() -> int:
+    from .branding import load_brand
+    b = load_brand()
+    print(f"Produit  : {b.product_name}")
+    print(f"Tagline  : {b.tagline}")
+    print(f"Org      : {b.org}")
+    print(f"Plasma   : {b.colors['cyan']} → {b.colors['violet']} → {b.colors['magenta']}")
+    print(f"Logo     : {b.logo}")
+    print("\nCSS (--root) servi sur /branding.css :\n")
+    print(b.to_css())
+    return 0
+
+
 def cmd_malware(path: str) -> int:
     from .defense.malware import analyze
     data = Path(path).read_bytes()
@@ -167,13 +180,14 @@ def cmd_run(s: Settings, objective: str, waves: int) -> int:
     (d / "report.md").write_text(reporting.render(graph, s.scope, "md"), encoding="utf-8")
     (d / "report.json").write_text(reporting.render(graph, s.scope, "json"), encoding="utf-8")
     (d / "report.sarif").write_text(reporting.render(graph, s.scope, "sarif"), encoding="utf-8")
+    (d / "report.html").write_text(reporting.render(graph, s.scope, "html"), encoding="utf-8")
     print(f"\nDone. assets={c['assets']} findings={c['findings']} severity={c['severity']}")
     print(f"Report : {d/'report.md'}")
     return 0
 
 
 def cmd_report(s: Settings, fmt: str) -> int:
-    ext = {"json": "json", "sarif": "sarif"}.get(fmt, "md")
+    ext = {"json": "json", "sarif": "sarif", "html": "html"}.get(fmt, "md")
     f = _report_dir(s) / f"report.{ext}"
     if not f.exists():
         # fall back to the most recent report anywhere under runs/
@@ -209,6 +223,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("check")
     sub.add_parser("tools")
     sub.add_parser("defense")
+    sub.add_parser("brand")
     pm = sub.add_parser("malware")
     pm.add_argument("file")
     pch = sub.add_parser("challenge")
@@ -220,7 +235,7 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("--objective", required=True)
     pr.add_argument("--waves", type=int, default=3)
     prep = sub.add_parser("report")
-    prep.add_argument("--format", choices=["md", "json", "sarif"], default="md")
+    prep.add_argument("--format", choices=["md", "json", "sarif", "html"], default="md")
     ps = sub.add_parser("serve")
     ps.add_argument("--host", default="127.0.0.1")
     ps.add_argument("--port", type=int, default=8900)
@@ -238,6 +253,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "malware":
         _hdr()
         return cmd_malware(args.file)
+    if args.cmd == "brand":
+        _hdr()
+        return cmd_brand()
 
     _hdr()
     s = Settings.load(args.config, profile=args.profile)

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "syndrakon-core"
-version = "0.9.0"
+version = "0.10.0"
 description = "SYNDRAKON — Unified Autonomous Offensive Intelligence (orchestration layer)"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -40,3 +40,7 @@ line-length = 100
 # Broad `except Exception` is intentional (health/network checks must not crash
 # a live engagement), so flake8-blind-except / bandit rules are not selected.
 select = ["E", "F", "I", "W"]
+
+[tool.ruff.lint.per-file-ignores]
+# reporting.py embeds an HTML/CSS report template with unavoidably long lines.
+"**/reporting.py" = ["E501"]

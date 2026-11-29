@@ -159,10 +159,78 @@ def to_sarif(graph: AttackSurfaceGraph, scope: Scope) -> str:
     return json.dumps(doc, indent=2, ensure_ascii=False)
 
 
+_SEV_COLOR = {Severity.CRITICAL: "critical", Severity.HIGH: "high",
+              Severity.MEDIUM: "medium", Severity.LOW: "low", Severity.INFO: "info"}
+
+
+def to_html(graph: AttackSurfaceGraph, scope: Scope, brand=None) -> str:
+    """Self-contained, white-label-themed HTML report."""
+    from .branding import load_brand
+    b = brand or load_brand()
+    counts = graph.counts()
+    sev = counts["severity"]
+    cov = attack_coverage(graph)
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+    rows = []
+    for f in _sorted_findings(graph):
+        tech = technique_for_finding(f)
+        attck = f"{tech[0]}" if tech else "—"
+        rows.append(
+            f'<tr><td><span class="sev {_SEV_COLOR[f.severity]}">{f.severity.name}</span></td>'
+            f"<td>{_esc(f.title)}</td><td class=mono>{_esc(f.target)}</td>"
+            f"<td class=mono>{_esc(f.source)}</td><td>{attck}</td>"
+            f"<td>{f.cvss or '—'}</td><td>{_esc(f.status.value)}</td></tr>")
+    cov_html = "".join(f"<span class=chip>{t} · {cov[t]['name']}</span>" for t in sorted(cov))
+    return f"""<!DOCTYPE html><html lang=fr><head><meta charset=UTF-8>
+<title>{_esc(b.product_name)} — Rapport {_esc(scope.engagement_id)}</title>
+<style>
+{b.to_css()}
+*{{box-sizing:border-box;margin:0}}body{{background:var(--sdk-obsidian);color:var(--sdk-pearl);
+font-family:Inter,Segoe UI,system-ui,sans-serif;padding:40px;max-width:1100px;margin:auto}}
+h1{{font-size:26px;letter-spacing:.5px}}.tag{{background:var(--sdk-plasma);-webkit-background-clip:text;
+background-clip:text;color:transparent;font-weight:600}}
+.muted{{color:var(--sdk-fog)}}.mono{{font-family:ui-monospace,monospace;font-size:12px}}
+.cards{{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:24px 0}}
+.card{{background:var(--sdk-carbon);border:1px solid var(--sdk-steel);border-radius:12px;padding:14px}}
+.card .v{{font-size:28px;font-weight:700}}.card .l{{font-size:11px;color:var(--sdk-fog);text-transform:uppercase;letter-spacing:1px}}
+table{{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}}
+th{{text-align:left;color:var(--sdk-fog);font-size:11px;text-transform:uppercase;padding:8px;border-bottom:1px solid var(--sdk-steel)}}
+td{{padding:9px 8px;border-bottom:1px solid rgba(42,52,70,.5)}}
+.sev{{padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;color:#0b0b12}}
+.critical{{background:var(--sdk-critical)}}.high{{background:var(--sdk-high)}}
+.medium{{background:var(--sdk-medium)}}.low{{background:var(--sdk-low)}}.info{{background:var(--sdk-info)}}
+.chip{{display:inline-block;margin:3px;padding:4px 9px;border:1px solid var(--sdk-steel);border-radius:999px;font-size:11px;color:var(--sdk-mist)}}
+.hdr{{height:4px;background:var(--sdk-plasma);border-radius:4px;margin-bottom:22px}}
+footer{{margin-top:30px;color:var(--sdk-fog);font-size:11px;border-top:1px solid var(--sdk-steel);padding-top:14px}}
+</style></head><body>
+<div class=hdr></div>
+<h1><span class=tag>{_esc(b.product_name)}</span> — Rapport d'engagement</h1>
+<p class=muted>{_esc(scope.engagement_id)} · {now} · usage autorisé · confidentiel</p>
+<div class=cards>
+  <div class=card><div class=l>Actifs</div><div class=v>{counts['assets']}</div></div>
+  <div class=card><div class=l>Critiques</div><div class=v style=color:var(--sdk-critical)>{sev['critical']}</div></div>
+  <div class=card><div class=l>Élevés</div><div class=v style=color:var(--sdk-high)>{sev['high']}</div></div>
+  <div class=card><div class=l>Moyens</div><div class=v style=color:var(--sdk-medium)>{sev['medium']}</div></div>
+  <div class=card><div class=l>Findings</div><div class=v>{counts['findings']}</div></div>
+</div>
+<h2 style=font-size:15px>Couverture MITRE ATT&CK</h2><div style=margin:10px_0>{cov_html or '<span class=muted>—</span>'}</div>
+<h2 style=font-size:15px;margin-top:20px>Findings</h2>
+<table><thead><tr><th>Sév.</th><th>Vulnérabilité</th><th>Cible</th><th>Moteur</th><th>ATT&CK</th><th>CVSS</th><th>Statut</th></tr></thead>
+<tbody>{''.join(rows) or '<tr><td colspan=7 class=muted>Aucun finding.</td></tr>'}</tbody></table>
+<footer>{_esc(b.product_name)} — {_esc(b.tagline)} · © {_esc(b.org)}</footer>
+</body></html>"""
+
+
+def _esc(s) -> str:
+    return (str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
 def render(graph: AttackSurfaceGraph, scope: Scope, fmt: str = "md",
            meta: dict | None = None) -> str:
     if fmt == "json":
         return to_json(graph, scope, meta)
     if fmt == "sarif":
         return to_sarif(graph, scope)
+    if fmt == "html":
+        return to_html(graph, scope)
     return to_markdown(graph, scope, meta)
