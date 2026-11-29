@@ -48,6 +48,9 @@ submodules:
 check:
 	syndrakon check
 
+doctor:
+	syndrakon doctor
+
 run:
 	syndrakon run --objective "$(OBJ)"
 

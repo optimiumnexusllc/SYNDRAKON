@@ -14,7 +14,7 @@ name: syndrakon
 services:
   core:
     build: ./core
-    image: optimiumnexus/syndrakon-core:0.24.0
+    image: optimiumnexus/syndrakon-core:0.25.0
     command: uvicorn syndrakon.api:app --host 0.0.0.0 --port 8900
     ports: ["8900:8900"]
     env_file: [.env]
@@ -24,7 +24,15 @@ services:
       - ./brand:/app/brand:ro
       - ./vendor:/app/vendor:ro
       - ./runs:/app/runs
-    depends_on: [neo4j, postgres]
+    depends_on:
+      neo4j: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8900/healthz')\" || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     networks: [syndrakon]
     restart: unless-stopped
 
@@ -36,6 +44,12 @@ services:
       NEO4J_PLUGINS: '["apoc"]'
     ports: ["7474:7474", "7687:7687"]
     volumes: [neo4j-data:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'cat < /dev/null > /dev/tcp/localhost/7687' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     networks: [syndrakon]
     restart: unless-stopped
 
@@ -46,6 +60,12 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
       POSTGRES_DB: syndrakon
     volumes: [pg-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d syndrakon || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
     networks: [syndrakon]
     restart: unless-stopped
 
@@ -56,8 +76,27 @@ services:
     profiles: ["local-model"]
     ports: ["11434:11434"]
     volumes: [ollama-models:/root/.ollama]
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
     networks: [syndrakon]
     restart: unless-stopped
+
+  # One-shot: pulls the configured model once Ollama is healthy, then exits.
+  # Runs only with the local-model profile; model name comes from .env.
+  ollama-pull:
+    image: ollama/ollama:latest
+    profiles: ["local-model"]
+    depends_on:
+      ollama: {condition: service_healthy}
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c", "ollama pull \"${OLLAMA_MODEL:-llama3.1:70b}\""]
+    networks: [syndrakon]
+    restart: "no"
 
 volumes:
   neo4j-data:

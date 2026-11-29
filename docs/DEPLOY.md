@@ -64,6 +64,20 @@ Ce qui est modifié :
 > et sait **revenir en arrière** (`--revert`). Relisez toujours le dry-run avant `--apply`,
 > et testez sur une machine jetable avant une flotte.
 
+## Préflight, secrets & modèle local
+
+- **Secrets forts** : `./install.sh` génère automatiquement des secrets aléatoires
+  (Neo4j/Postgres) dans `.env` — plus aucun `change-me`. Rotation : `./install.sh --rotate-secrets`.
+- **Préflight** : `syndrakon doctor` vérifie python, config, périmètre, modèle local,
+  moteurs, docker, secrets et RBAC ; il sort en erreur si un point bloquant (périmètre
+  vide, python < 3.11) n'est pas résolu — à lancer avant `run`/`serve`.
+- **Santé des dépendances** : le `docker compose` attend que Neo4j et Postgres soient
+  *healthy* (healthchecks) avant de démarrer le cœur.
+- **Modèle local en conteneur** (optionnel) :
+  ```bash
+  docker compose --profile local-model up -d   # Ollama + pull auto du modèle (OLLAMA_MODEL)
+  ```
+
 ## Image ISO / appliance auto-installable
 
 Pour un déploiement clé en main sur matériel neuf, construisez une ISO brandée

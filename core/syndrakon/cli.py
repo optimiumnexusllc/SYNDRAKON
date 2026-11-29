@@ -52,6 +52,69 @@ def cmd_check(s: Settings) -> int:
     return 0
 
 
+def _doctor_rows(*, py, scope_allow, model_ok, engines_up, engines_total,
+                 env_text, has_docker, users_yaml, cfg_ok, brand_ok):
+    """Pure preflight evaluation → list of (level, name, detail). Testable."""
+    rows = [
+        ("ok" if py >= (3, 11) else "fail", "Python",
+         f"{py[0]}.{py[1]} (>=3.11 requis)"),
+        ("ok" if cfg_ok else "warn", "Config engagement",
+         "config/syndrakon.yaml" if cfg_ok else "absent — copiez l'exemple"),
+        ("ok" if brand_ok else "warn", "Config white-label",
+         "config/branding.yaml" if brand_ok else "absent — copiez l'exemple"),
+        ("ok" if scope_allow else "fail", "Périmètre",
+         f"{len(scope_allow)} règle(s)" if scope_allow
+         else "VIDE — la plateforme refusera de démarrer"),
+        ("ok" if model_ok else "warn", "Modèle local",
+         "joignable" if model_ok else "injoignable (Ollama/vLLM démarré ?)"),
+        ("ok" if engines_up else "warn", "Moteurs",
+         f"{engines_up}/{engines_total} UP" if engines_total else "aucun configuré"),
+        ("ok" if has_docker else "warn", "Docker",
+         "présent" if has_docker else "absent (requis pour la pile compose)"),
+        ("warn" if (env_text and "change-me" in env_text) else "ok", "Secrets",
+         "mots de passe par défaut 'change-me' — régénérez (./install.sh)"
+         if (env_text and "change-me" in env_text) else "pas de secret par défaut"),
+        ("ok" if users_yaml else "info", "Auth/RBAC",
+         "active (config/users.yaml)" if users_yaml
+         else "ouverte en localhost (pas de users.yaml)"),
+    ]
+    return rows
+
+
+def _doctor_exit(rows) -> int:
+    return 1 if any(lvl == "fail" for lvl, _, _ in rows) else 0
+
+
+def cmd_doctor(s: Settings) -> int:
+    import shutil
+    root = Path.cwd()
+    envp = root / ".env"
+    rows = _doctor_rows(
+        py=sys.version_info[:2],
+        scope_allow=s.scope.allow,
+        model_ok=_ok(s.provider.health),
+        engines_up=sum(1 for a in s.adapters if _ok(a.available)),
+        engines_total=len(s.adapters),
+        env_text=envp.read_text() if envp.exists() else None,
+        has_docker=shutil.which("docker") is not None,
+        users_yaml=(root / "config" / "users.yaml").exists(),
+        cfg_ok=(root / "config" / "syndrakon.yaml").exists(),
+        brand_ok=(root / "config" / "branding.yaml").exists(),
+    )
+    glyph = {"ok": ("1;32", "✓"), "warn": ("1;33", "!"),
+             "info": ("1;36", "·"), "fail": ("1;31", "✗")}
+    print("Préflight (doctor) :\n")
+    for lvl, name, detail in rows:
+        col, g = glyph[lvl]
+        print(f"   \033[{col}m{g}\033[0m {name:20s} {detail}")
+    code = _doctor_exit(rows)
+    if code:
+        print("\n\033[1;31m✗ préflight échoué — corrigez les points ✗ avant de lancer.\033[0m")
+    else:
+        print("\n\033[1;32m✓ préflight OK — prêt (syndrakon run / serve).\033[0m")
+    return code
+
+
 def cmd_tools(s: Settings) -> int:
     from .tools.registry import ToolRegistry
     reg = ToolRegistry({a.name for a in s.adapters})
@@ -273,6 +336,7 @@ def main(argv: list[str] | None = None) -> int:
                    help="no-agpl drops copyleft (AGPL) engines")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check")
+    sub.add_parser("doctor")
     sub.add_parser("tools")
     sub.add_parser("defense")
     sub.add_parser("brand")
@@ -328,6 +392,7 @@ def main(argv: list[str] | None = None) -> int:
     s = Settings.load(args.config, profile=args.profile)
     return {
         "check": lambda: cmd_check(s),
+        "doctor": lambda: cmd_doctor(s),
         "tools": lambda: cmd_tools(s),
         "run": lambda: cmd_run(s, args.objective, args.waves),
         "report": lambda: cmd_report(s, args.format),

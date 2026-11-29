@@ -7,13 +7,14 @@
 #   sudo ./install.sh --service       # + install & enable the systemd service
 #   sudo ./install.sh --appliance     # + generate system branding (dry-run)
 #   ./install.sh --all                # core + docker + service + appliance
+#   ./install.sh --rotate-secrets     # regénère les secrets .env (neo4j/postgres)
 #
 # Idempotent. Safe to re-run. See docs/DEPLOY.md.
 # ============================================================================
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-WITH_DOCKER=0; WITH_SERVICE=0; WITH_APPLIANCE=0
+WITH_DOCKER=0; WITH_SERVICE=0; WITH_APPLIANCE=0; ROTATE=0
 c(){ printf '\033[%sm%s\033[0m\n' "$1" "$2"; }
 info(){ c "1;36" "→ $*"; }; ok(){ c "1;32" "✓ $*"; }
 warn(){ c "1;33" "! $*"; }; die(){ c "1;31" "✗ $*"; exit 1; }
@@ -23,6 +24,7 @@ while [ $# -gt 0 ]; do case "$1" in
   --service) WITH_SERVICE=1; shift;;
   --appliance) WITH_APPLIANCE=1; shift;;
   --all) WITH_DOCKER=1; WITH_SERVICE=1; WITH_APPLIANCE=1; shift;;
+  --rotate-secrets) ROTATE=1; shift;;
   -h|--help) grep '^#' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
   *) die "flag inconnu: $1";;
 esac; done
@@ -53,6 +55,17 @@ fi
   { cp "$ROOT/config/syndrakon.example.yaml" "$ROOT/config/syndrakon.yaml"; ok "créé config/syndrakon.yaml (éditez le scope !)"; }
 [ -f "$ROOT/config/branding.yaml" ] || \
   { cp "$ROOT/config/branding.example.yaml" "$ROOT/config/branding.yaml"; ok "créé config/branding.yaml"; }
+
+# --- secrets (strong, idempotent) -------------------------------------------
+# docker compose reads ./.env for ${VAR} interpolation (neo4j/postgres creds).
+gen_secret(){ openssl rand -hex 24 2>/dev/null || python3 -c 'import secrets;print(secrets.token_hex(24))'; }
+set_env(){ # set_env KEY VALUE — add if absent, or replace when --rotate-secrets
+  if grep -q "^$1=" "$ROOT/.env" 2>/dev/null; then
+    [ "$ROTATE" = 1 ] && { sed -i.bak "s|^$1=.*|$1=$2|" "$ROOT/.env" && rm -f "$ROOT/.env.bak"; ok "secret rotationné : $1"; }
+  else echo "$1=$2" >> "$ROOT/.env"; ok "secret généré : $1"; fi
+}
+set_env NEO4J_AUTH "neo4j/$(gen_secret)"
+set_env POSTGRES_PASSWORD "$(gen_secret)"
 
 # --- core -------------------------------------------------------------------
 info "installation de syndrakon-core"
@@ -93,6 +106,9 @@ cat <<N
 $(ok "installation terminée")
 Étapes suivantes:
   1. Éditez config/syndrakon.yaml (scope + modèle local) et config/branding.yaml
-  2. syndrakon check           # santé moteurs + modèle
+  2. syndrakon doctor          # préflight complet (bloque si périmètre vide, etc.)
   3. syndrakon serve           # console sur http://127.0.0.1:8900
+
+  Modèle local en conteneur (optionnel) :
+     docker compose --profile local-model up -d   # démarre Ollama + pull auto du modèle
 N
