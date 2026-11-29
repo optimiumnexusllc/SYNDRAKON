@@ -77,6 +77,34 @@ def cmd_brand() -> int:
     return 0
 
 
+def cmd_appliance(out: str, preview: bool) -> int:
+    from . import appliance as ap
+    from .branding import load_brand
+    b = load_brand()
+    if preview:
+        print(ap.motd(b))
+        return 0
+    d = Path(out)
+    (d / "plymouth").mkdir(parents=True, exist_ok=True)
+    (d / "grub").mkdir(parents=True, exist_ok=True)
+    (d / "motd").write_text(ap.motd(b), encoding="utf-8")
+    (d / "issue").write_text(ap.issue(b), encoding="utf-8")
+    (d / "profile.d-syndrakon.sh").write_text(ap.bashrc_snippet(b), encoding="utf-8")
+    pt = ap.plymouth_theme(b)
+    slug = pt.pop("_slug")
+    (d / "plymouth" / "slug").write_text(slug, encoding="utf-8")
+    for name, content in pt.items():
+        (d / "plymouth" / name).write_text(content, encoding="utf-8")
+    defaults = ap.grub_defaults(b)
+    (d / "grub" / "defaults.env").write_text(
+        "\n".join(f"{k}={v}" for k, v in defaults.items()) + "\n", encoding="utf-8")
+    for name, content in ap.grub_theme(b).items():
+        (d / "grub" / name).write_text(content, encoding="utf-8")
+    print(f"Artefacts de branding système générés dans {d}/ (marque : {b.product_name})")
+    print("Installez-les avec : sudo deploy/appliance/apply-branding.sh --apply")
+    return 0
+
+
 def cmd_malware(path: str) -> int:
     from .defense.malware import analyze
     data = Path(path).read_bytes()
@@ -224,6 +252,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("tools")
     sub.add_parser("defense")
     sub.add_parser("brand")
+    pa = sub.add_parser("appliance")
+    pa.add_argument("--out", default="build/appliance")
+    pa.add_argument("--preview", action="store_true", help="afficher le MOTD sans écrire")
     pm = sub.add_parser("malware")
     pm.add_argument("file")
     pch = sub.add_parser("challenge")
@@ -256,6 +287,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "brand":
         _hdr()
         return cmd_brand()
+    if args.cmd == "appliance":
+        return cmd_appliance(args.out, args.preview)
 
     _hdr()
     s = Settings.load(args.config, profile=args.profile)

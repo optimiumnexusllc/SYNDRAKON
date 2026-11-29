@@ -6,7 +6,7 @@
 <i>Plateforme agentique unifiée de pentest autonome — auto-hébergée, modèle local d'abord.</i></p>
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/status-v0.11.0%20·%20alpha-8B5CF6">
+  <img alt="status" src="https://img.shields.io/badge/status-v0.12.0%20·%20alpha-8B5CF6">
   <img alt="license" src="https://img.shields.io/badge/core-Apache--2.0-22D3EE">
   <img alt="models" src="https://img.shields.io/badge/models-Ollama%20·%20vLLM-EC4899">
   <img alt="self-hosted" src="https://img.shields.io/badge/self--hosted-100%25-35D8A6">
@@ -50,7 +50,8 @@ sont fusionnés dans le graphe de surface d'attaque unifié.
 - **Preuve de propriété** — avant toute action intrusive, la cible doit être prouvée possédée (jeton **DNS TXT** ou fichier **HTTP**). `syndrakon challenge` / `verify`.
 - **Analyse des chemins d'attaque** — routes entrée → actif critique (crown jewel) sur le graphe, classées par risque, avec « maillon faible » à casser.
 - **Reporting** — Markdown, JSON, **SARIF 2.1.0** (code-scanning) et **HTML brandé**, avec mapping **MITRE ATT&CK**.
-- **White-label** — un seul fichier `config/branding.yaml` rebrande tout le produit (nom, tagline, couleurs, logo) ; sert la console (`/api/branding`, `/branding.css`) et les rapports HTML. `syndrakon brand`.
+- **White-label** — un seul fichier `config/branding.yaml` rebrande tout le produit (nom, tagline, couleurs, logo) ; sert la console (`/api/branding`, `/branding.css`), les rapports HTML, **et le système hôte** (shell, splash Plymouth, GRUB). `syndrakon brand` / `syndrakon appliance`.
+- **Déploiement industrialisé** — `./install.sh` (idempotent), service systemd, `scripts/update.sh`, playbook Ansible multi-hôtes. Voir [`docs/DEPLOY.md`](docs/DEPLOY.md).
 - **Journal d'audit inviolable** — chaque décision de périmètre, verdict d'approbation et dispatch est **chaîné par hash** (toute altération est détectée) dans `runs/<eng>/audit.jsonl`.
 - **Double approbation (four-eyes)** — les actions CRITICAL exigent deux approbateurs distincts.
 - **Profils** — `full` (5 moteurs) ou **`no-agpl`** (exclut le moteur copyleft pour un produit 100 % propriétaire).

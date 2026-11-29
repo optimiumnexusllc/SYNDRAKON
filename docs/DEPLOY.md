@@ -1,0 +1,73 @@
+# Déploiement & industrialisation
+
+SYNDRAKON s'installe et se déploie de façon automatisée, et peut transformer
+l'hôte en **appliance brandée** (shell, splash de démarrage, GRUB).
+
+## Installation en une commande
+
+```bash
+git clone --recurse-submodules https://github.com/optimiumnexusllc/SYNDRAKON.git
+cd SYNDRAKON
+./install.sh                 # cœur + config (sans root)
+./install.sh --with-docker   # + pile docker (console :8900)
+sudo ./install.sh --service  # + service systemd
+sudo ./install.sh --all      # tout (docker + service + branding système dry-run)
+```
+
+`install.sh` est **idempotent** : il crée `.env`, `config/syndrakon.yaml` et
+`config/branding.yaml` depuis les exemples s'ils manquent, installe `syndrakon-core`,
+et (en option) démarre la pile et le service. Éditez ensuite le **scope** et le
+**modèle local** dans `config/syndrakon.yaml`.
+
+## Service systemd
+
+```bash
+sudo ./install.sh --service
+systemctl status syndrakon      # console sur 127.0.0.1:8900
+```
+
+## Mise à jour
+
+```bash
+./scripts/update.sh             # git pull + moteurs + rebuild + restart
+```
+
+## Multi-hôtes (Ansible)
+
+```bash
+cp deploy/ansible/inventory.example.ini deploy/ansible/inventory.ini   # éditez
+ansible-playbook -i deploy/ansible/inventory.ini deploy/ansible/playbook.yml
+```
+Mettez `apply_system_branding=true` uniquement sur les hôtes à transformer en appliance.
+
+## Branding système (shell / splash / GRUB)
+
+Piloté par `config/branding.yaml` — le même white-label que la console et les rapports.
+
+```bash
+syndrakon appliance                 # génère build/appliance/ depuis le branding
+syndrakon appliance --preview       # aperçu du MOTD
+
+sudo deploy/appliance/apply-branding.sh            # DRY-RUN (montre les actions)
+sudo deploy/appliance/apply-branding.sh --apply    # applique
+sudo deploy/appliance/apply-branding.sh --revert   # restaure la dernière sauvegarde
+sudo deploy/appliance/apply-branding.sh --apply --components shell   # shell seul
+```
+
+Ce qui est modifié :
+- **Shell** — `/etc/motd` (bannière colorée), `/etc/issue`, `/etc/profile.d/syndrakon.sh` (prompt).
+- **Splash** — thème **Plymouth** généré (logo + nom + couleurs), initramfs reconstruit.
+- **GRUB** — `/etc/default/grub` (distributeur, couleurs, thème) + `theme.txt`, `grub.cfg` régénéré.
+
+> ⚠️ **GRUB et l'initramfs touchent le démarrage.** Le script est **dry-run par
+> défaut**, **sauvegarde** chaque fichier dans `/var/backups/syndrakon/<horodatage>/`,
+> et sait **revenir en arrière** (`--revert`). Relisez toujours le dry-run avant `--apply`,
+> et testez sur une machine jetable avant une flotte.
+
+## Désinstallation
+
+```bash
+./deploy/uninstall.sh                                   # service + pile
+sudo deploy/appliance/apply-branding.sh --revert        # restaurer le branding système
+```
+La config, les données d'engagement et les sauvegardes sont conservées.

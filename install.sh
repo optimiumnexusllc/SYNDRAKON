@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# ============================================================================
+# SYNDRAKON · install.sh — industrialized installer
+#
+#   ./install.sh                      # install core + config (local, no root)
+#   ./install.sh --with-docker        # + bring up the stack (docker compose)
+#   sudo ./install.sh --service       # + install & enable the systemd service
+#   sudo ./install.sh --appliance     # + generate system branding (dry-run)
+#   ./install.sh --all                # core + docker + service + appliance
+#
+# Idempotent. Safe to re-run. See docs/DEPLOY.md.
+# ============================================================================
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+WITH_DOCKER=0; WITH_SERVICE=0; WITH_APPLIANCE=0
+c(){ printf '\033[%sm%s\033[0m\n' "$1" "$2"; }
+info(){ c "1;36" "→ $*"; }; ok(){ c "1;32" "✓ $*"; }
+warn(){ c "1;33" "! $*"; }; die(){ c "1;31" "✗ $*"; exit 1; }
+
+while [ $# -gt 0 ]; do case "$1" in
+  --with-docker) WITH_DOCKER=1; shift;;
+  --service) WITH_SERVICE=1; shift;;
+  --appliance) WITH_APPLIANCE=1; shift;;
+  --all) WITH_DOCKER=1; WITH_SERVICE=1; WITH_APPLIANCE=1; shift;;
+  -h|--help) grep '^#' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
+  *) die "flag inconnu: $1";;
+esac; done
+
+cat <<'B'
+
+   ███ SYNDRAKON — installateur
+   Unified Autonomous Offensive Intelligence · usage autorisé uniquement
+
+B
+
+# --- prerequisites ----------------------------------------------------------
+command -v git >/dev/null || die "git requis"
+command -v python3 >/dev/null || die "python3 requis (>=3.11)"
+PYV=$(python3 -c 'import sys;print(f"{sys.version_info.major}.{sys.version_info.minor}")')
+info "python $PYV"
+
+# --- submodules (engines) ---------------------------------------------------
+if [ -f "$ROOT/.gitmodules" ]; then
+  info "initialisation des sous-modules (moteurs)"
+  git -C "$ROOT" submodule update --init --recursive 2>/dev/null || \
+    warn "sous-modules non récupérés (miroirs pas encore créés ? voir bootstrap)"
+fi
+
+# --- config -----------------------------------------------------------------
+[ -f "$ROOT/.env" ] || { cp "$ROOT/.env.example" "$ROOT/.env"; ok "créé .env"; }
+[ -f "$ROOT/config/syndrakon.yaml" ] || \
+  { cp "$ROOT/config/syndrakon.example.yaml" "$ROOT/config/syndrakon.yaml"; ok "créé config/syndrakon.yaml (éditez le scope !)"; }
+[ -f "$ROOT/config/branding.yaml" ] || \
+  { cp "$ROOT/config/branding.example.yaml" "$ROOT/config/branding.yaml"; ok "créé config/branding.yaml"; }
+
+# --- core -------------------------------------------------------------------
+info "installation de syndrakon-core"
+python3 -m pip install -e "$ROOT/core" --quiet --break-system-packages 2>/dev/null \
+  || python3 -m pip install -e "$ROOT/core" --quiet
+ok "syndrakon-core installé ($(syndrakon --help >/dev/null 2>&1 && echo 'CLI prête' || echo 'CLI via python -m'))"
+
+# --- docker -----------------------------------------------------------------
+if [ "$WITH_DOCKER" = 1 ]; then
+  command -v docker >/dev/null || die "docker requis pour --with-docker"
+  info "démarrage de la pile (docker compose)"
+  (cd "$ROOT" && docker compose up -d)
+  ok "pile démarrée — console: http://127.0.0.1:8900"
+fi
+
+# --- systemd service --------------------------------------------------------
+if [ "$WITH_SERVICE" = 1 ]; then
+  [ "$(id -u)" = 0 ] || die "--service nécessite root (sudo)"
+  info "installation du service systemd"
+  sed "s|__ROOT__|$ROOT|g" "$ROOT/deploy/systemd/syndrakon.service" > /etc/systemd/system/syndrakon.service
+  systemctl daemon-reload
+  systemctl enable --now syndrakon.service
+  ok "service syndrakon activé (systemctl status syndrakon)"
+fi
+
+# --- appliance branding -----------------------------------------------------
+if [ "$WITH_APPLIANCE" = 1 ]; then
+  info "génération du branding système (depuis config/branding.yaml)"
+  (cd "$ROOT" && syndrakon appliance --out "$ROOT/build/appliance" 2>/dev/null) || \
+    (cd "$ROOT" && python3 -m syndrakon.cli appliance --out "$ROOT/build/appliance")
+  warn "branding système généré en DRY-RUN. Pour l'appliquer (shell/splash/GRUB):"
+  echo "      sudo $ROOT/deploy/appliance/apply-branding.sh            # revue dry-run"
+  echo "      sudo $ROOT/deploy/appliance/apply-branding.sh --apply    # application"
+fi
+
+cat <<N
+
+$(ok "installation terminée")
+Étapes suivantes:
+  1. Éditez config/syndrakon.yaml (scope + modèle local) et config/branding.yaml
+  2. syndrakon check           # santé moteurs + modèle
+  3. syndrakon serve           # console sur http://127.0.0.1:8900
+N

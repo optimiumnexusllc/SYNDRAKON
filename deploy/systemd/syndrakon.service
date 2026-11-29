@@ -1,0 +1,20 @@
+[Unit]
+Description=SYNDRAKON console API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=__ROOT__
+Environment=SYNDRAKON_CONFIG=__ROOT__/config/syndrakon.yaml
+Environment=SYNDRAKON_BRANDING=__ROOT__/config/branding.yaml
+ExecStart=/usr/bin/env uvicorn syndrakon.api:app --host 127.0.0.1 --port 8900
+Restart=on-failure
+RestartSec=5
+# hardening
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

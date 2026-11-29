@@ -1,0 +1,55 @@
+---
+# SYNDRAKON — industrialized multi-host deployment.
+#   ansible-playbook -i inventory.ini deploy/ansible/playbook.yml
+#
+# Deploys the platform, enables the service, and (optionally) applies system
+# branding. System branding touches the boot path — set apply_system_branding
+# only on hosts you intend to turn into branded appliances.
+- name: Deploy SYNDRAKON
+  hosts: syndrakon
+  become: true
+  vars:
+    syndrakon_root: /opt/syndrakon
+    syndrakon_repo: "https://github.com/optimiumnexusllc/SYNDRAKON.git"
+    syndrakon_version: main
+    apply_system_branding: false        # true = shell/splash/GRUB (boot path!)
+
+  tasks:
+    - name: Install prerequisites
+      ansible.builtin.package:
+        name: [git, python3, python3-pip]
+        state: present
+
+    - name: Clone/update SYNDRAKON
+      ansible.builtin.git:
+        repo: "{{ syndrakon_repo }}"
+        dest: "{{ syndrakon_root }}"
+        version: "{{ syndrakon_version }}"
+        recursive: true
+      register: clone
+      ignore_errors: true          # private engine mirrors may be unreachable
+
+    - name: Run installer (core + systemd service)
+      ansible.builtin.command:
+        cmd: "./install.sh --service"
+        chdir: "{{ syndrakon_root }}"
+      args:
+        creates: /etc/systemd/system/syndrakon.service
+
+    - name: Generate system branding artifacts (dry-run safe)
+      ansible.builtin.command:
+        cmd: "syndrakon appliance --out {{ syndrakon_root }}/build/appliance"
+        chdir: "{{ syndrakon_root }}"
+      changed_when: false
+
+    - name: Apply system branding (shell/splash/GRUB)
+      ansible.builtin.command:
+        cmd: "./deploy/appliance/apply-branding.sh --apply"
+        chdir: "{{ syndrakon_root }}"
+      when: apply_system_branding | bool
+
+    - name: Ensure service is running
+      ansible.builtin.systemd:
+        name: syndrakon
+        state: started
+        enabled: true

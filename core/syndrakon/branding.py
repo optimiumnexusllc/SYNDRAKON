@@ -28,13 +28,17 @@ DEFAULT_COLORS = {
 @dataclass
 class Brand:
     product_name: str = "SYNDRAKON"
-    short_name: str = "SYNDRAKON"
+    short_name: str = ""          # defaults to product_name (see __post_init__)
     tagline: str = "Unified Autonomous Offensive Intelligence"
     org: str = "OPTIMIUM NEXUS LLC"
     colors: dict = field(default_factory=lambda: dict(DEFAULT_COLORS))
     logo: str = "/brand/syndrakon-logo.svg"
     favicon: str = "/brand/favicon.svg"
     mark: str = "/brand/syndrakon-mark.svg"
+
+    def __post_init__(self):
+        if not self.short_name:
+            self.short_name = self.product_name
 
     # --- outputs -----------------------------------------------------------
     @property
