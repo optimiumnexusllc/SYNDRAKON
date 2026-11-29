@@ -107,10 +107,49 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
 .flex{display:flex;gap:10px;align-items:center}.mt{margin-top:14px}.wrap{display:flex;flex-wrap:wrap;gap:8px}
 .statline{display:flex;justify-content:space-between;font-size:12.5px;padding:7px 0;border-bottom:1px solid rgba(42,52,70,.4)}
 @media(max-width:1050px){.app{grid-template-columns:1fr}.side{display:none}.r6,.r4,.r3,.r2,.r2e{grid-template-columns:1fr 1fr}}
+.login{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(900px 500px at 50% 28%,rgba(139,92,246,.14),transparent 62%),rgba(8,10,15,.9);backdrop-filter:blur(7px)}
+.login.on{display:flex}
+.loginCard{width:380px;max-width:90vw;padding:40px 34px 30px;border-radius:18px;text-align:center;background:linear-gradient(180deg,rgba(20,26,38,.94),rgba(14,18,27,.94));border:1px solid var(--sdk-steel);box-shadow:0 30px 80px rgba(0,0,0,.6);animation:fade .5s var(--ease)}
+.loginMark{width:74px;height:74px;margin-bottom:12px;filter:drop-shadow(0 8px 22px rgba(139,92,246,.45))}
+.loginName{font-size:24px;font-weight:800;letter-spacing:.16em;background:var(--sdk-plasma);-webkit-background-clip:text;background-clip:text;color:transparent}
+.loginOrg{font-size:10px;letter-spacing:.3em;color:var(--sdk-fog);margin-top:5px}
+.loginSub{font-size:12.5px;color:var(--sdk-mist);margin:16px 0 22px}
+.loginForm{display:flex;flex-direction:column;gap:10px}
+.loginForm input{padding:12px 14px;border-radius:10px;background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);color:var(--sdk-pearl);font-size:14px;outline:none;text-align:center;letter-spacing:.04em}
+.loginForm input:focus{border-color:var(--sdk-violet);box-shadow:0 0 0 3px rgba(139,92,246,.18)}
+.loginForm .btn.pri{padding:12px;font-weight:700}
+.loginErr{min-height:15px;color:var(--sdk-critical);font-size:12px;margin-top:10px}
+.loginHint{font-size:11.5px;color:var(--sdk-fog);margin-top:4px}
+.loginFoot{margin-top:22px;font-size:11px;color:var(--sdk-fog);text-align:center}.loginFoot .sl{color:var(--sdk-low)}
 </style>
 </head>
 <body>
 <canvas id="bg"></canvas>
+
+<div class="login" id="login">
+  <div class="loginCard">
+    <svg class="loginMark" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+      <defs><linearGradient id="lpl" x1="18" y1="18" x2="102" y2="102" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#22D3EE"/><stop offset=".52" stop-color="#8B5CF6"/><stop offset="1" stop-color="#EC4899"/></linearGradient></defs>
+      <polygon points="112,60 86,105 34,105 8,60 34,15 86,15" fill="none" stroke="url(#lpl)" stroke-width="2" stroke-opacity=".6"/>
+      <path d="M83 37 C 58 29, 45 48, 60 60 C 75 72, 62 91, 37 83" fill="none" stroke="url(#lpl)" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="78" y="31" width="13" height="13" rx="2.5" transform="rotate(45 84.5 37.5)" fill="#22D3EE"/>
+      <circle cx="60" cy="60" r="5.5" fill="#0E121B" stroke="url(#lpl)" stroke-width="3"/>
+      <circle cx="86" cy="15" r="3.2" fill="#EC4899"/><circle cx="34" cy="105" r="3.2" fill="#22D3EE"/><circle cx="8" cy="60" r="3.2" fill="#8B5CF6"/>
+    </svg>
+    <div class="loginName" id="loginName">SYNDRAKON</div>
+    <div class="loginOrg" id="loginOrg">OPTIMIUM NEXUS LLC</div>
+    <div class="loginSub">Console agentique unifiée · accès restreint</div>
+    <form class="loginForm" onsubmit="sdkDoLogin(event)">
+      <input id="loginTok" type="password" placeholder="Jeton d'accès" autocomplete="off" spellcheck="false">
+      <button class="btn pri" type="submit">Se connecter</button>
+    </form>
+    <div class="loginErr" id="loginErr"></div>
+    <div class="loginHint">Générez un jeton : <span class="mono">syndrakon token</span></div>
+  </div>
+  <div class="loginFoot"><b id="loginVer">v0.24.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
+</div>
+
 <div class="app">
   <aside class="side">
     <div class="brand">
@@ -141,7 +180,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.23.0</b><br><span class="sl">●</span> modèle local connecté</div>
+    <div class="foot"><b id="brandVer">v0.24.0</b><br><span class="sl">●</span> modèle local connecté</div>
   </aside>
 
   <div class="main">
@@ -309,7 +348,13 @@ const css=k=>getComputedStyle(document.documentElement).getPropertyValue(k).trim
 /* ---- live API layer (falls back to sample data in file:// mode) ---- */
 const SERVED = location.protocol==='http:'||location.protocol==='https:';
 function sdkToken(){return localStorage.getItem('sdk_token')||'';}
-function sdkLogin(){const t=prompt('Jeton d\'accès requis (générez-en un avec: syndrakon token) :');if(t){localStorage.setItem('sdk_token',t.trim());loadLive();}}
+function sdkLogin(){const el=$('#login');if(!el)return;$('#loginVer').textContent=$('#brandVer').textContent;
+  $('#loginName').textContent=$('#brandName').textContent;$('#loginOrg').textContent=$('#brandOrg').textContent;
+  el.classList.add('on');const i=$('#loginTok');if(i){i.value='';i.focus();}}
+async function sdkDoLogin(e){e.preventDefault();const i=$('#loginTok');const t=(i.value||'').trim();if(!t)return;
+  localStorage.setItem('sdk_token',t);const who=await api('/api/whoami');
+  if(who&&who.role){$('#loginErr').textContent='';$('#login').classList.remove('on');loadLive();}
+  else{localStorage.removeItem('sdk_token');$('#loginErr').textContent='Jeton invalide ou refusé.';i.value='';i.focus();}}
 function sdkLogout(){localStorage.removeItem('sdk_token');location.reload();}
 async function api(path,opts){opts=opts||{};const tk=sdkToken();
   opts.headers=Object.assign({},opts.headers||{},tk?{'Authorization':'Bearer '+tk}:{});
