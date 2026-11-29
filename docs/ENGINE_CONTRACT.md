@@ -3,8 +3,10 @@
 Chaque adaptateur (`core/syndrakon/adapters/<engine>.py`) attend du moteur réel
 un **contrat d'E/S précis**. Pour brancher la vraie version épinglée d'un moteur,
 il suffit que le moteur respecte ce contrat (ou d'ajuster l'adaptateur en
-conséquence). La logique d'adaptateur est prouvée par des tests ; le test
-`test_engine_talon.py` montre le schéma complet pour TALON contre un faux binaire.
+conséquence). La logique d'adaptateur est prouvée de bout en bout par des tests contre un moteur
+factice respectant exactement le contrat : `test_engine_talon.py` (TALON, CLI →
+`runs/<run>/findings.json`) et `test_engine_rest.py` (DRAKE & AUGUR, vrai serveur
+HTTP local sur les endpoints ci-dessous).
 
 | Moteur | Transport | Appel | Entrée/Sortie attendue |
 |---|---|---|---|
