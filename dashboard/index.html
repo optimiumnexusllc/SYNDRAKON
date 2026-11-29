@@ -141,7 +141,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.18.0</b><br><span class="sl">●</span> modèle local connecté</div>
+    <div class="foot"><b id="brandVer">v0.19.0</b><br><span class="sl">●</span> modèle local connecté</div>
   </aside>
 
   <div class="main">
@@ -204,7 +204,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
         <div class="row r4" style="margin-bottom:16px" id="scanners"></div>
         <div class="card"><div class="hd"><h3>Backlog de remédiation</h3><span class="tag">priorité × SLA</span></div>
           <div class="bd" style="padding:4px 6px 10px"><table>
-          <thead><tr><th>Sév.</th><th>Vulnérabilité</th><th>Cible</th><th>CVSS</th><th>ATT&CK</th><th>Statut</th></tr></thead>
+          <thead><tr><th>Sév.</th><th>Vulnérabilité</th><th>ID</th><th>Priorité</th><th>SLA</th><th>Statut</th></tr></thead>
           <tbody id="vulnBody">
             <tr><td><span class="sev sc"><span class="b" style="background:var(--sdk-critical)"></span>CRIT</span></td><td>Injection SQL → RCE</td><td class="mono">api/v2/orders</td><td><b>95</b></td><td class="sc">7 j</td><td><span class="badge">en cours</span></td></tr>
             <tr><td><span class="sev sc"><span class="b" style="background:var(--sdk-critical)"></span>CRIT</span></td><td>Clé AWS exposée</td><td class="mono">legacy-sync</td><td><b>90</b></td><td class="sc">7 j</td><td><span class="badge ok">PR ouverte</span></td></tr>
@@ -321,8 +321,12 @@ async function loadLive(){
   const sc=await api('/api/scanners');if(sc)renderScanners(sc);
   const def=await api('/api/defense');if(def&&def.attack_coverage)$('#siemCov').innerHTML=def.attack_coverage.map(t=>`<span class="chip">${t}</span>`).join('');
   const g=await api('/api/graph');if(g&&g.counts&&g.counts.severity){const s=g.counts.severity;setCount('kAssets',g.counts.assets);setCount('kCrit',s.critical);setCount('kHigh',s.high);startCounters();}
-  const engs=await api('/api/engagements');if(engs&&engs.length){CURRENT_ENG=engs[0].id;const fs=await api(`/api/engagements/${CURRENT_ENG}/findings`);if(fs)renderFindings(fs);}
+  const engs=await api('/api/engagements');if(engs&&engs.length){CURRENT_ENG=engs[0].id;
+    const vm=await api(`/api/engagements/${CURRENT_ENG}/vulnmgmt`);if(vm&&vm.length)renderVulnmgmt(vm);
+    else{const fs=await api(`/api/engagements/${CURRENT_ENG}/findings`);if(fs)renderFindings(fs);}}
 }
+function renderVulnmgmt(items){const tb=$('#vulnBody');if(!tb||!items.length)return;const cls={critical:'sc',high:'sh',medium:'sm',low:'sl',info:'si'};
+  tb.innerHTML=items.map(v=>`<tr><td><span class="sev ${cls[v.severity]||''}"><span class="b" style="background:var(--sdk-${v.severity})"></span>${v.severity.slice(0,4).toUpperCase()}</span></td><td>${v.title}</td><td class=mono>${v.id.slice(0,10)}</td><td><b>${v.priority}</b></td><td class="${v.overdue?'sc':'muted'}">${v.sla_due.slice(0,10)}</td><td><span class="badge">${v.state}</span></td></tr>`).join('');}
 let CURRENT_ENG=null;
 function setCount(id,v){const el=document.getElementById(id);if(el){el.dataset.count=v;}}
 function renderFindings(fs){const tb=$('#vulnBody');if(!tb||!fs.length)return;const cls={critical:'sc',high:'sh',medium:'sm',low:'sl',info:'si'};

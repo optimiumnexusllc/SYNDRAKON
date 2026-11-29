@@ -22,8 +22,8 @@ jobs:
       - name: Lint (ruff)
         run: ruff check core/syndrakon
 
-      - name: Tests (pytest)
-        run: pytest -q core/tests
+      - name: Tests (pytest + coverage)
+        run: pytest -q --cov=syndrakon --cov-report=term-missing core/tests
 
       - name: Smoke — profiles resolve
         run: |
