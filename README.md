@@ -6,7 +6,7 @@
 <i>Plateforme agentique unifiée de pentest autonome — auto-hébergée, modèle local d'abord.</i></p>
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/status-v0.26.0%20·%20alpha-8B5CF6">
+  <img alt="status" src="https://img.shields.io/badge/status-v0.27.0%20·%20alpha-8B5CF6">
   <img alt="license" src="https://img.shields.io/badge/core-Apache--2.0-22D3EE">
   <img alt="models" src="https://img.shields.io/badge/models-Ollama%20·%20vLLM-EC4899">
   <img alt="self-hosted" src="https://img.shields.io/badge/self--hosted-100%25-35D8A6">
@@ -99,6 +99,7 @@ et [`docs/ENGINE_CONTRACT.md`](docs/ENGINE_CONTRACT.md).
 - **Déploiement industrialisé** — `./install.sh --all` (idempotent : cœur + extras, secrets forts, **outillage des labs**, service systemd, branding), `scripts/update.sh`, playbook Ansible multi-hôtes, **image ISO auto-installable** brandée ([`deploy/iso/`](deploy/iso/README.md)). Voir [`docs/DEPLOY.md`](docs/DEPLOY.md).
 - **Provisionnement de l'outillage** — `deploy/provision/tools.sh` (ou `install.sh --with-tools`) pose la chaîne d'outils externes des 36 labs (YARA, ssdeep, radare2, FLOSS/capa, oletools, chainsaw, Nmap/Nikto/WPScan/OpenVAS…) ; `syndrakon doctor --tools` fait l'inventaire présent/absent. Les analyzers *natifs* de SYNDRAKON fonctionnent sans ces binaires (dégradation gracieuse) ; ils les complètent pour les labs.
 - **Persistance & API** — store **SQLite** (engagements, findings, scans) + **API REST** complète ; console branchée en direct.
+- **Console actionnable** — chaque test/analyse se lance depuis l'interface web : analyse de fichier (malware, glisser-déposer), lancement de scan (Nmap/OpenVAS/Nikto/WPScan/NSE → backlog), détection de beacons, recherche SIEM, génération et prévisualisation de rapport. Servie en même origine que l'API (`syndrakon serve`).
 - **Observabilité** — `/healthz` (liveness) et `/metrics` (exposition **Prometheus** : engagements, findings par sévérité, requêtes).
 - **Journal d'audit inviolable** — chaque décision de périmètre, verdict d'approbation et dispatch est **chaîné par hash** (toute altération est détectée) dans `runs/<eng>/audit.jsonl`.
 - **Double approbation (four-eyes)** — les actions CRITICAL exigent deux approbateurs distincts.

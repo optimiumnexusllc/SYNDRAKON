@@ -98,7 +98,8 @@ tbody tr:hover{background:rgba(28,36,51,.5)}
 /* drop zone */
 .drop{border:2px dashed var(--sdk-steel);border-radius:var(--r);padding:34px;text-align:center;color:var(--sdk-fog);transition:.2s;cursor:pointer}
 .drop:hover,.drop.hover{border-color:var(--sdk-violet);background:rgba(139,92,246,.06);color:var(--sdk-mist)}
-input,select{background:var(--sdk-slate);border:1px solid var(--sdk-steel);border-radius:8px;color:var(--sdk-pearl);padding:9px 11px;font-family:Inter;font-size:13px;width:100%}
+input,select,textarea{background:var(--sdk-slate);border:1px solid var(--sdk-steel);border-radius:8px;color:var(--sdk-pearl);padding:9px 11px;font-family:Inter;font-size:13px;width:100%}
+textarea{resize:vertical}
 input[type=color]{padding:3px;height:38px;cursor:pointer}
 label{font-size:11px;color:var(--sdk-fog);display:block;margin:0 0 5px 2px;text-transform:uppercase;letter-spacing:.6px}
 .field{margin-bottom:13px}
@@ -147,7 +148,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
     <div class="loginErr" id="loginErr"></div>
     <div class="loginHint">Générez un jeton : <span class="mono">syndrakon token</span></div>
   </div>
-  <div class="loginFoot"><b id="loginVer">v0.26.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
+  <div class="loginFoot"><b id="loginVer">v0.27.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
 </div>
 
 <div class="app">
@@ -180,7 +181,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.26.0</b><br><span class="sl">●</span> modèle local connecté</div>
+    <div class="foot"><b id="brandVer">v0.27.0</b><br><span class="sl">●</span> modèle local connecté</div>
   </aside>
 
   <div class="main">
@@ -241,6 +242,19 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <!-- VULNS -->
       <section class="page" id="vulns">
         <div class="row r4" style="margin-bottom:16px" id="scanners"></div>
+        <div class="card" style="margin-bottom:16px"><div class="hd"><h3>Lancer un scan</h3><span class="tag">pipeline vulnmgmt</span></div>
+          <div class="bd"><div class="flex">
+            <select id="scanTool" style="max-width:190px">
+              <option value="nmap">Nmap — découverte (lab 32)</option>
+              <option value="openvas">OpenVAS — réseau (lab 33)</option>
+              <option value="nikto">Nikto — web (lab 34)</option>
+              <option value="wpscan">WPScan — WordPress (lab 35)</option>
+              <option value="nse">NSE — scripts (lab 36)</option>
+            </select>
+            <input id="scanTarget" placeholder="cible — ex : 10.10.20.0/24 ou http://hôte">
+            <button class="btn pri" onclick="runScan()" style="white-space:nowrap">Lancer le scan</button>
+          </div>
+          <div id="scanOut" class="muted mt" style="font-size:12px">Périmètre et preuve de propriété requis côté serveur avant tout scan intrusif.</div></div></div>
         <div class="card"><div class="hd"><h3>Backlog de remédiation</h3><span class="tag">priorité × SLA</span></div>
           <div class="bd" style="padding:4px 6px 10px"><table>
           <thead><tr><th>Sév.</th><th>Vulnérabilité</th><th>ID</th><th>Priorité</th><th>SLA</th><th>Statut</th></tr></thead>
@@ -288,6 +302,14 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
               <div class="statline"><span class="mono">10.0.0.5 → c2.evil</span><b class="sc">beacon · 0.94</b></div>
               <canvas id="beacon" height="90" style="width:100%;margin-top:10px"></canvas>
               <div class="muted" style="font-size:11px;margin-top:6px">intervalle médian 60s · jitter 0.03 · taille constante</div>
+              <div class="flex mt"><button class="btn pri" onclick="runBeacons()">Analyser des connexions</button>
+                <button class="btn" onclick="toggleBeaconIn()" style="white-space:nowrap">Données…</button></div>
+              <textarea id="beaconIn" style="display:none;margin-top:8px;height:92px;font-family:Consolas;font-size:11px">[{"src":"10.0.0.5","dst":"c2.evil","ts":0,"bytes":512},
+{"src":"10.0.0.5","dst":"c2.evil","ts":60,"bytes":512},
+{"src":"10.0.0.5","dst":"c2.evil","ts":120,"bytes":512},
+{"src":"10.0.0.5","dst":"c2.evil","ts":181,"bytes":512},
+{"src":"10.0.0.5","dst":"c2.evil","ts":240,"bytes":512}]</textarea>
+              <div id="beaconOut"></div>
             </div></div>
           <div class="card"><div class="hd"><h3>Analyse de logs Linux</h3><span class="tag">auth / syslog</span></div>
             <div class="bd"><table><tbody>
@@ -479,6 +501,28 @@ function demoMalware(){$('#mwout').innerHTML=`<div class="mt">
   condition:
     1 of them
 }</pre></div>`;}
+
+/* ---- scan launcher (page Vulnérabilités) ---- */
+async function runScan(){const tool=$('#scanTool').value,tgt=($('#scanTarget').value||'').trim();
+  if(!tgt){$('#scanOut').innerHTML='<span class="err">Indiquez une cible.</span>';return;}
+  const eng=CURRENT_ENG||'web-console';$('#scanOut').innerHTML=`<span class="muted">Scan ${tool} de ${tgt} en cours…</span>`;
+  if(SERVED){const r=await api(`/api/engagements/${eng}/scan`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scanner:tool,target:tgt})});
+    if(!r){$('#scanOut').innerHTML='<span class="err">Échec du scan (voir les logs serveur).</span>';return;}
+    $('#scanOut').innerHTML=r.available?`<span class="sl">● ${r.scanner} terminé</span> — ${r.findings} finding(s) versé(s) au backlog. ${r.note||''}`
+      :`<span class="muted">○ ${r.scanner} non installé sur l'hôte</span> — provisionnez : <span class="mono">sudo ./deploy/provision/tools.sh</span>`;
+    CURRENT_ENG=eng;const vm=await api(`/api/engagements/${eng}/vulnmgmt`);if(vm&&vm.length)renderVulnmgmt(vm);}
+  else{$('#scanOut').innerHTML='<span class="sl">● démo</span> — lancez la console servie (<span class="mono">syndrakon serve</span>) pour exécuter un vrai scan.';}}
+
+/* ---- beacon launcher (page Threat hunting) ---- */
+function toggleBeaconIn(){const t=$('#beaconIn');t.style.display=t.style.display==='none'?'block':'none';}
+async function runBeacons(){let conns;try{conns=JSON.parse($('#beaconIn').value);}catch(e){$('#beaconOut').innerHTML='<p class="err mt">JSON invalide.</p>';return;}
+  let rows;
+  if(SERVED){rows=await api('/api/hunting/beacons',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({connections:conns})})||[];}
+  else{rows=[{src:'10.0.0.5',dst:'c2.evil',interval_s:60,jitter:0.03,score:0.94,is_beacon:true}];}
+  if(!rows.length){$('#beaconOut').innerHTML='<p class="muted mt" style="font-size:12px">Aucune balise détectée.</p>';return;}
+  $('#beaconOut').innerHTML='<table class="mt"><thead><tr><th>Source</th><th>Destination</th><th>Intervalle</th><th>Jitter</th><th>Score</th></tr></thead><tbody>'
+    +rows.map(b=>`<tr><td class=mono>${b.src}</td><td class=mono>${b.dst}</td><td>${b.interval_s}s</td><td>${b.jitter}</td><td class="${b.is_beacon?'sc':'muted'}"><b>${b.score}</b></td></tr>`).join('')+'</tbody></table>';
+  drawBeacon();}
 
 /* ---- siem search ---- */
 const EV=[{src:'1.1.1.1',url:'/login'},{src:'1.1.1.1',url:'/admin'},{src:'1.1.1.1',url:'/login'},{src:'2.2.2.2',url:'/home'}];
