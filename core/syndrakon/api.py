@@ -15,10 +15,11 @@ from __future__ import annotations
 import base64
 import json
 import os
+from collections import Counter
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -46,6 +47,7 @@ settings = Settings.load()
 brand = load_brand()
 store = Store(os.environ.get("SYNDRAKON_DB", "runs/console.db"))
 auth_cfg = AuthConfig.load()
+_req_counter: Counter = Counter()
 
 
 def _token(request: Request) -> str | None:
@@ -58,6 +60,7 @@ def _token(request: Request) -> str | None:
 @app.middleware("http")
 async def _auth(request: Request, call_next):
     p = request.url.path
+    _req_counter[p] += 1
     # auth only when configured; /api/branding stays open for pre-login UI
     if auth_cfg.enabled and p.startswith("/api/") and p not in ("/api/branding", "/api/whoami"):
         perm = ("approve" if request.method == "POST" and p.startswith("/api/approvals")
@@ -269,6 +272,39 @@ def decide(req_id: str, d: Decision) -> dict:
     except ValueError:
         raise HTTPException(400, f"invalid verdict {d.verdict!r}")
     return {"ok": True}
+
+
+@app.get("/healthz")
+def healthz() -> dict:
+    return {"status": "ok", "version": __version__,
+            "engagements": len(store.engagements()),
+            "auth_enabled": auth_cfg.enabled}
+
+
+@app.get("/metrics")
+def metrics() -> PlainTextResponse:
+    engs = store.engagements()
+    sev: Counter = Counter()
+    assets = 0
+    for e in engs:
+        c = store.counts(e["id"])
+        assets += c["assets"]
+        for k, v in c["severity"].items():
+            sev[k] += v
+    lines = [
+        "# HELP syndrakon_build_info Build information",
+        "# TYPE syndrakon_build_info gauge",
+        f'syndrakon_build_info{{version="{__version__}"}} 1',
+        f"syndrakon_engagements {len(engs)}",
+        f"syndrakon_assets_total {assets}",
+        "# TYPE syndrakon_findings_total gauge",
+    ]
+    for k, v in sev.items():
+        lines.append(f'syndrakon_findings_total{{severity="{k}"}} {v}')
+    lines.append("# TYPE syndrakon_requests_total counter")
+    for path, n in sorted(_req_counter.items()):
+        lines.append(f'syndrakon_requests_total{{path="{path}"}} {n}')
+    return PlainTextResponse("\n".join(lines) + "\n")
 
 
 @app.get("/")
