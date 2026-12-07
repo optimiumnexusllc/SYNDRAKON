@@ -164,7 +164,12 @@ _SEV_COLOR = {Severity.CRITICAL: "critical", Severity.HIGH: "high",
 
 
 def to_html(graph: AttackSurfaceGraph, scope: Scope, brand=None) -> str:
-    """Self-contained, white-label-themed HTML report."""
+    """Self-contained, white-label-themed HTML report (shared polished theme)."""
+    from .reporting_docs import engagement_report
+    return engagement_report(graph, scope, brand=brand)
+
+
+def _to_html_legacy(graph: AttackSurfaceGraph, scope: Scope, brand=None) -> str:
     from .branding import load_brand
     b = brand or load_brand()
     counts = graph.counts()

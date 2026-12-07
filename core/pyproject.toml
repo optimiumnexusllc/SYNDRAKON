@@ -45,3 +45,4 @@ select = ["E", "F", "I", "W"]
 [tool.ruff.lint.per-file-ignores]
 # reporting.py embeds an HTML/CSS report template with unavoidably long lines.
 "**/reporting.py" = ["E501"]
+"**/reporting_docs.py" = ["E501"]

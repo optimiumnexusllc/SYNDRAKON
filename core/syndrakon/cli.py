@@ -214,11 +214,20 @@ def cmd_scan(scanner: str, target: str) -> int:
     return 0
 
 
-def cmd_malware(path: str) -> int:
+def cmd_malware(path: str, report: str | None = None, out: str | None = None) -> int:
     from .defense.malware import analyze
     data = Path(path).read_bytes()
     res = analyze(data)
     t = res["triage"]
+    if report:
+        from . import reporting_docs
+        doc = reporting_docs.malware_analysis_report(
+            res, fmt=report, filename=Path(path).name)
+        dest = Path(out) if out else Path(path).with_suffix(
+            Path(path).suffix + (".report.html" if report == "html" else ".report.md"))
+        dest.write_text(doc, encoding="utf-8")
+        print(f"Rapport d'analyse BTL2 écrit : {dest}")
+        return 0
     print(f"Fichier   : {path} ({t['size']} o)")
     print(f"Type      : {res['type']}")
     print(f"SHA256    : {t['sha256']}")
@@ -320,17 +329,23 @@ def cmd_run(s: Settings, objective: str, waves: int) -> int:
     (d / "report.json").write_text(reporting.render(graph, s.scope, "json"), encoding="utf-8")
     (d / "report.sarif").write_text(reporting.render(graph, s.scope, "sarif"), encoding="utf-8")
     (d / "report.html").write_text(reporting.render(graph, s.scope, "html"), encoding="utf-8")
+    from . import reporting_docs
+    (d / "report-compliance.html").write_text(
+        reporting_docs.compliance_report(graph, s.scope), encoding="utf-8")
+    (d / "report-executive.html").write_text(
+        reporting_docs.executive_summary(graph, s.scope), encoding="utf-8")
     print(f"\nDone. assets={c['assets']} findings={c['findings']} severity={c['severity']}")
     print(f"Report : {d/'report.md'}")
     return 0
 
 
-def cmd_report(s: Settings, fmt: str) -> int:
+def cmd_report(s: Settings, fmt: str, kind: str = "engagement") -> int:
     ext = {"json": "json", "sarif": "sarif", "html": "html"}.get(fmt, "md")
-    f = _report_dir(s) / f"report.{ext}"
+    stem = "report" if kind == "engagement" else f"report-{kind}"
+    f = _report_dir(s) / f"{stem}.{ext}"
     if not f.exists():
         # fall back to the most recent report anywhere under runs/
-        cands = (sorted(Path("runs").glob(f"*/report.{ext}"),
+        cands = (sorted(Path("runs").glob(f"*/{stem}.{ext}"),
                         key=lambda p: p.stat().st_mtime, reverse=True)
                  if Path("runs").exists() else [])
         if not cands:
@@ -372,6 +387,8 @@ def main(argv: list[str] | None = None) -> int:
     pa.add_argument("--preview", action="store_true", help="afficher le MOTD sans écrire")
     pm = sub.add_parser("malware")
     pm.add_argument("file")
+    pm.add_argument("--report", choices=["html", "md"], help="écrit un rapport d'analyse BTL2")
+    pm.add_argument("-o", "--out", help="chemin du rapport")
     from .defense.scanners import SCANNERS as _SC
     psc = sub.add_parser("scan")
     psc.add_argument("scanner", choices=list(_SC))
@@ -386,6 +403,8 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("--waves", type=int, default=3)
     prep = sub.add_parser("report")
     prep.add_argument("--format", choices=["md", "json", "sarif", "html"], default="md")
+    prep.add_argument("--kind", choices=["engagement", "compliance", "executive"],
+                      default="engagement")
     ps = sub.add_parser("serve")
     ps.add_argument("--host", default="127.0.0.1")
     ps.add_argument("--port", type=int, default=8900)
@@ -402,7 +421,7 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_defense()
     if args.cmd == "malware":
         _hdr()
-        return cmd_malware(args.file)
+        return cmd_malware(args.file, args.report, args.out)
     if args.cmd == "scan":
         _hdr()
         return cmd_scan(args.scanner, args.target)
@@ -421,7 +440,7 @@ def main(argv: list[str] | None = None) -> int:
         "doctor": lambda: cmd_doctor(s, getattr(args, "tools", False)),
         "tools": lambda: cmd_tools(s),
         "run": lambda: cmd_run(s, args.objective, args.waves),
-        "report": lambda: cmd_report(s, args.format),
+        "report": lambda: cmd_report(s, args.format, args.kind),
         "challenge": lambda: cmd_challenge(s, args.target),
         "verify": lambda: cmd_verify(s, args.target, args.method),
     }[args.cmd]()

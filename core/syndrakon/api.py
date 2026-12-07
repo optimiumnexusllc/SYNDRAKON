@@ -23,7 +23,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import __version__, reporting
+from . import __version__
 from .auth import PERMS, AuthConfig
 from .branding import load_brand
 from .config import Settings
@@ -146,10 +146,13 @@ def engagement_graph(eid: str) -> dict:
 
 
 @app.get("/api/engagements/{eid}/report")
-def report(eid: str, format: str = "json") -> Response:
+def report(eid: str, format: str = "json", kind: str = "engagement") -> Response:
     if format not in ("md", "json", "sarif", "html"):
         raise HTTPException(400, "format: md|json|sarif|html")
-    body = reporting.render(store.load_graph(eid), _scope_of(eid), format)
+    if kind not in ("engagement", "compliance", "executive"):
+        raise HTTPException(400, "kind: engagement|compliance|executive")
+    from . import reporting_docs
+    body = reporting_docs.render_doc(kind, store.load_graph(eid), _scope_of(eid), fmt=format)
     media = {"md": "text/markdown", "json": "application/json",
              "sarif": "application/json", "html": "text/html"}[format]
     return Response(body, media_type=media)
@@ -241,6 +244,7 @@ def vulnmgmt(eid: str) -> list[dict]:
 
 class MalwareReq(BaseModel):
     data_b64: str
+    filename: str | None = None
 
 
 @app.post("/api/malware/analyze")
@@ -253,6 +257,19 @@ def malware(req: MalwareReq) -> dict:
     t = res["triage"]
     t["severity"] = t["severity"].name if hasattr(t["severity"], "name") else t["severity"]
     return res
+
+
+@app.post("/api/malware/report")
+def malware_report(req: MalwareReq) -> Response:
+    """Rapport d'analyse BTL2 (HTML) depuis un fichier base64."""
+    try:
+        data = base64.b64decode(req.data_b64)
+    except Exception:
+        raise HTTPException(400, "data_b64 invalide")
+    from . import reporting_docs
+    html = reporting_docs.malware_analysis_report(
+        malware_analyze(data), fmt="html", filename=getattr(req, "filename", None) or "échantillon")
+    return Response(html, media_type="text/html")
 
 
 @app.get("/api/approvals")

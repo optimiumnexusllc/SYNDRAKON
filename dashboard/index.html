@@ -274,6 +274,10 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
             <button class="btn" onclick="pickFmt('json',this)">JSON</button>
             <button class="btn" onclick="pickFmt('sarif',this)">SARIF 2.1.0</button></div>
             <p class="muted mt" style="font-size:12px">Format sélectionné : <b id="fmtLabel" class="sec">HTML</b> — thémé par le white-label actif. <span class="mono">syndrakon report --format html</span></p>
+            <div class="hd" style="margin-top:14px"><h3>Documents</h3><span class="tag">prêts à imprimer / PDF</span></div>
+            <div class="wrap mt"><button class="btn pri" onclick="openReport('engagement')">Rapport d'engagement ↗</button>
+            <button class="btn" onclick="openReport('compliance')">Conformité (NIST CSF) ↗</button>
+            <button class="btn" onclick="openReport('executive')">Synthèse exécutive ↗</button></div>
             <pre class="code mt" id="reportPreview"></pre>
           </div></div>
       </section>
@@ -472,8 +476,18 @@ renderScanners([{name:'nmap',available:true},{name:'openvas',available:false},{n
 
 /* ---- malware: real upload when served, demo otherwise ---- */
 function pickMalware(){if(SERVED)$('#mwfile').click();else demoMalware();}
+let _lastMw=null;
+async function _openHtml(path,opts){const tk=sdkToken();opts=opts||{};
+  opts.headers=Object.assign({'Content-Type':'application/json'},opts.headers||{},tk?{'Authorization':'Bearer '+tk}:{});
+  const r=await fetch(path,opts);if(!r.ok){alert('Génération impossible ('+r.status+').');return;}
+  const html=await r.text();const url=URL.createObjectURL(new Blob([html],{type:'text/html'}));window.open(url,'_blank');}
+async function mwReport(){if(!SERVED){alert('Disponible avec la console servie (syndrakon serve).');return;}
+  if(!_lastMw){alert('Analysez d\'abord un fichier.');return;}
+  await _openHtml('/api/malware/report',{method:'POST',body:JSON.stringify({data_b64:_lastMw.b64,filename:_lastMw.name})});}
+async function openReport(kind){if(!SERVED){alert('Disponible avec la console servie (syndrakon serve).');return;}
+  const eng=CURRENT_ENG||'web-console';await _openHtml(`/api/engagements/${eng}/report?kind=${kind}&format=html`);}
 function uploadMalware(input){const f=input.files[0];if(!f)return;const rd=new FileReader();
-  rd.onload=async()=>{const b64=rd.result.split(',')[1];$('#mwout').innerHTML='<p class="muted mt">Analyse en cours…</p>';
+  rd.onload=async()=>{const b64=rd.result.split(',')[1];_lastMw={b64,name:f.name};$('#mwout').innerHTML='<p class="muted mt">Analyse en cours…</p>';
     const res=await api('/api/malware/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data_b64:b64})});
     if(!res){$('#mwout').innerHTML='<p class="err mt">Échec de l\'analyse.</p>';return;}
     const t=res.triage;let extra='';
@@ -485,7 +499,8 @@ function uploadMalware(input){const f=input.files[0];if(!f)return;const rd=new F
       <div class="statline"><span class="muted">SHA256</span><span class="mono" style="font-size:11px">${t.sha256.slice(0,24)}…</span></div>
       <div class="statline"><span class="muted">Entropie</span><b>${t.entropy}</b></div>
       <div class="statline"><span class="muted">Sévérité</span><b class="sc">${t.severity}</b></div>${extra}
-      <div class="wrap mt">${(t.capabilities||[]).map(c=>`<span class="chip">${c}</span>`).join('')}</div></div>`;};
+      <div class="wrap mt">${(t.capabilities||[]).map(c=>`<span class="chip">${c}</span>`).join('')}</div>
+      <div class="wrap mt"><button class="btn pri" onclick="mwReport()">Rapport BTL2 ↗</button></div></div>`;};
   rd.readAsDataURL(f);}
 function demoMalware(){$('#mwout').innerHTML=`<div class="mt">
   <div class="statline"><span class="muted">Type</span><b>PE (exécutable Windows)</b></div>

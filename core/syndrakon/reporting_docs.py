@@ -1,0 +1,435 @@
+"""
+syndrakon.reporting_docs
+========================
+
+Documents générés au-delà du rapport d'engagement brut : rapport d'**analyse
+BTL2** (par échantillon/analyse), rapport de **conformité** (couverture ATT&CK →
+NIST CSF), et **synthèse exécutive**. Tous partagent un thème HTML commun,
+white-label, prêt à imprimer / exporter en PDF (thème clair à l'impression).
+
+Dépend uniquement de la stdlib + des modules SYNDRAKON existants.
+"""
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from . import __version__
+from .adapters.base import FindingStatus, Severity
+from .defense.attack_mapping import technique_for_finding
+from .graph.attack_surface import AttackSurfaceGraph
+from .reporting import _esc, _sorted_findings, attack_coverage
+from .safety.scope import Scope
+
+_SEV_COLOR = {Severity.CRITICAL: "critical", Severity.HIGH: "high",
+              Severity.MEDIUM: "medium", Severity.LOW: "low", Severity.INFO: "info"}
+_SEV_FR = {Severity.CRITICAL: "CRITIQUE", Severity.HIGH: "ÉLEVÉ",
+           Severity.MEDIUM: "MOYEN", Severity.LOW: "FAIBLE", Severity.INFO: "INFO"}
+
+# MITRE ATT&CK technique → fonction NIST CSF (Identify/Protect/Detect/Respond/Recover)
+_CSF = {
+    "T1190": ("PR", "Protect", "PR.IP — Processus & procédures de protection (durcissement applicatif)"),
+    "T1552.005": ("PR", "Protect", "PR.AC — Gestion des accès (métadonnées cloud)"),
+    "T1552.001": ("PR", "Protect", "PR.DS — Sécurité des données (secrets en clair)"),
+    "T1595": ("DE", "Detect", "DE.CM — Surveillance continue (scan/exposition)"),
+    "T1572": ("DE", "Detect", "DE.CM — Surveillance du trafic (tunneling/C2)"),
+    "T1021": ("PR", "Protect", "PR.AC — Accès aux services distants"),
+    "T1071.001": ("DE", "Detect", "DE.CM — Détection C2 (canaux applicatifs)"),
+    "T1059": ("DE", "Detect", "DE.CM — Détection d'exécution (scripts)"),
+    "T1055": ("DE", "Detect", "DE.CM — Détection d'injection de processus"),
+}
+_CSF_DEFAULT = ("DE", "Detect", "DE.CM — Surveillance continue")
+
+
+# ----------------------------------------------------------------------------
+# Thème commun
+# ----------------------------------------------------------------------------
+def _css(brand) -> str:
+    return brand.to_css() + """
+*{box-sizing:border-box;margin:0}
+body{background:var(--sdk-obsidian);color:var(--sdk-pearl);font-family:Inter,Segoe UI,system-ui,sans-serif;
+ line-height:1.5;padding:0;margin:0}
+.page{max-width:1080px;margin:auto;padding:40px 48px 64px}
+.cover{background:linear-gradient(135deg,rgba(139,92,246,.18),rgba(34,211,238,.10));
+ border:1px solid var(--sdk-steel);border-radius:16px;padding:30px 34px;margin-bottom:30px;position:relative;overflow:hidden}
+.cover::after{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--sdk-plasma)}
+.brand{font-size:13px;letter-spacing:.32em;color:var(--sdk-fog);text-transform:uppercase}
+.brand b{background:var(--sdk-plasma);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.14em}
+h1{font-size:27px;letter-spacing:.3px;margin:10px 0 6px}
+.sub{color:var(--sdk-mist);font-size:14px}
+.kind{display:inline-block;margin-top:14px;padding:5px 14px;border-radius:999px;background:var(--sdk-carbon);
+ border:1px solid var(--sdk-steel);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--sdk-mist)}
+.meta{color:var(--sdk-fog);font-size:11.5px;margin-top:10px}
+h2{font-size:15px;letter-spacing:.4px;margin:30px 0 12px;padding-bottom:7px;border-bottom:1px solid var(--sdk-steel)}
+h3{font-size:13px;color:var(--sdk-mist);margin:18px 0 8px}
+p{margin:8px 0;font-size:13.5px}.muted{color:var(--sdk-fog)}
+.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px}
+.cards{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:16px 0}
+.card{background:var(--sdk-carbon);border:1px solid var(--sdk-steel);border-radius:12px;padding:14px 16px}
+.card .v{font-size:26px;font-weight:700;line-height:1.1}.card .l{font-size:10px;color:var(--sdk-fog);text-transform:uppercase;letter-spacing:1px;margin-top:4px}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:12.5px}
+th{text-align:left;color:var(--sdk-fog);font-size:10px;text-transform:uppercase;letter-spacing:.5px;padding:8px;border-bottom:1px solid var(--sdk-steel)}
+td{padding:9px 8px;border-bottom:1px solid rgba(42,52,70,.5);vertical-align:top}
+.kv{display:grid;grid-template-columns:200px 1fr;gap:2px 16px;font-size:13px;margin:8px 0}
+.kv div:nth-child(odd){color:var(--sdk-fog)}
+.sev{padding:2px 9px;border-radius:6px;font-size:11px;font-weight:700;color:#0b0b12;white-space:nowrap}
+.critical{background:var(--sdk-critical)}.high{background:var(--sdk-high)}
+.medium{background:var(--sdk-medium)}.low{background:var(--sdk-low)}.info{background:var(--sdk-info)}
+.chip{display:inline-block;margin:3px 4px 3px 0;padding:4px 10px;border:1px solid var(--sdk-steel);border-radius:999px;font-size:11px;color:var(--sdk-mist)}
+.box{background:var(--sdk-carbon);border:1px solid var(--sdk-steel);border-radius:10px;padding:14px 16px;margin:10px 0}
+.verdict{display:flex;align-items:center;gap:14px;font-size:15px;font-weight:600}
+pre{background:#0c0f17;border:1px solid var(--sdk-steel);border-radius:8px;padding:12px;overflow:auto;font-size:11.5px;color:var(--sdk-mist)}
+ul{margin:8px 0 8px 18px;font-size:13.5px}li{margin:4px 0}
+footer{margin-top:36px;color:var(--sdk-fog);font-size:11px;border-top:1px solid var(--sdk-steel);padding-top:14px}
+section{page-break-inside:avoid}
+@media print{
+ @page{size:A4;margin:14mm}
+ body{background:#fff;color:#14181f}
+ .page{max-width:none;padding:0}
+ .cover{background:#f3f4f8;border-color:#d7dbe3}
+ .card,.box,.kind{background:#fafbfc;border-color:#d7dbe3}
+ pre{background:#f6f7f9;color:#333;border-color:#d7dbe3}
+ h2{border-color:#d7dbe3}.muted,.meta,.brand,th,.card .l{color:#5b6472}
+ td{border-color:#e6e8ee}.sub{color:#3a4150}
+ .brand b{color:#6d3bd6;-webkit-text-fill-color:#6d3bd6}
+}
+"""
+
+
+def _shell(*, title, subtitle, kind_label, body, brand=None) -> str:
+    from .branding import load_brand
+    b = brand or load_brand()
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+    return f"""<!DOCTYPE html><html lang=fr><head><meta charset=UTF-8>
+<title>{_esc(b.product_name)} — {_esc(title)}</title><style>{_css(b)}</style></head><body>
+<div class=page>
+ <div class=cover>
+  <div class=brand><b>{_esc(b.product_name)}</b> · {_esc(b.org)}</div>
+  <h1>{_esc(title)}</h1>
+  <div class=sub>{_esc(subtitle)}</div>
+  <span class=kind>{_esc(kind_label)}</span>
+  <div class=meta>Généré le {now} · SYNDRAKON v{__version__} · usage autorisé · confidentiel</div>
+ </div>
+ {body}
+ <footer>{_esc(b.product_name)} — {_esc(b.tagline)} · © {_esc(b.org)} · document généré automatiquement, à valider par un analyste.</footer>
+</div></body></html>"""
+
+
+def _sev_badge(sev: Severity) -> str:
+    return f'<span class="sev {_SEV_COLOR[sev]}">{_SEV_FR[sev]}</span>'
+
+
+# ----------------------------------------------------------------------------
+# 1) Rapport d'analyse BTL2 (par échantillon / analyse)
+# ----------------------------------------------------------------------------
+def _sev_from_str(s) -> Severity:
+    for sv in Severity:
+        if sv.name.lower() == str(s).lower() or _SEV_FR[sv].lower() == str(s).lower():
+            return sv
+    return Severity.INFO
+
+
+def malware_analysis_report(analysis: dict, *, brand=None, fmt: str = "html",
+                            filename: str = "échantillon") -> str:
+    """Rapport d'analyse de malware façon BTL2, depuis le dict de dispatch()."""
+    tri = analysis.get("triage", {}) or {}
+    typ = analysis.get("type", "unknown")
+    sev = _sev_from_str(tri.get("severity", "info"))
+    entropy = tri.get("entropy", 0.0)
+    packed = "oui (entropie élevée — packer/crypter probable)" if entropy and entropy > 7.0 \
+        else "non (pas d'indice de packing)"
+    iocs = tri.get("iocs", {}) or {}
+    caps = tri.get("capabilities", []) or []
+    strings_sample = tri.get("strings_sample", []) or []
+    attack = sorted({v for v in (_tech_from_caps(caps) | _tech_from_type(analysis))})
+
+    if fmt == "md":
+        return _malware_md(filename, typ, tri, sev, packed, iocs, caps, attack, analysis)
+
+    ioc_rows = "".join(
+        f"<tr><td>{_esc(k)}</td><td class=mono>{_esc(', '.join(v)) if isinstance(v, list) else _esc(v)}</td></tr>"
+        for k, v in iocs.items() if v)
+    mod_html = _module_sections_html(analysis)
+    caps_html = "".join(f"<span class=chip>{_esc(c)}</span>" for c in caps) or '<span class=muted>aucune</span>'
+    attack_html = "".join(f"<span class=chip>{_esc(t)}</span>" for t in attack) or '<span class=muted>—</span>'
+    strings_html = _esc("\n".join(strings_sample[:30])) or "—"
+    reco = _malware_reco(sev, typ, caps, bool(iocs))
+    body = f"""
+ <section><div class=box><div class=verdict>Verdict : {_sev_badge(sev)}
+   <span class=muted>{_esc(_verdict_text(sev))}</span></div></div></section>
+ <section><h2>Identité de l'échantillon</h2>
+  <div class=kv>
+   <div>Nom</div><div class=mono>{_esc(filename)}</div>
+   <div>Type</div><div>{_esc(typ)}</div>
+   <div>Taille</div><div>{tri.get('size','—')} octets</div>
+   <div>MD5</div><div class=mono>{_esc(tri.get('md5','—'))}</div>
+   <div>SHA256</div><div class=mono>{_esc(tri.get('sha256','—'))}</div>
+   <div>Entropie</div><div>{entropy:.3f} — {packed}</div>
+  </div></section>
+ <section><h2>Capacités & indicateurs</h2>
+  <h3>Capacités détectées</h3><div>{caps_html}</div>
+  <h3>Indicateurs de compromission (IOC)</h3>
+  <table><thead><tr><th>Type</th><th>Valeur(s)</th></tr></thead>
+   <tbody>{ioc_rows or '<tr><td colspan=2 class=muted>Aucun IOC extrait.</td></tr>'}</tbody></table></section>
+ {mod_html}
+ <section><h2>Chaînes notables</h2><pre>{strings_html}</pre></section>
+ <section><h2>MITRE ATT&CK</h2><div>{attack_html}</div></section>
+ <section><h2>Recommandations analyste</h2><ul>{reco}</ul></section>
+ <section><h2>Grille BTL2</h2>
+  <div class=kv>
+   <div>Domaine</div><div>Malware Analysis</div>
+   <div>Exécution</div><div>Statique, sans détonation (bac à sable non requis)</div>
+   <div>Confiance</div><div>{_esc(_confidence(sev, caps))}</div>
+  </div></section>"""
+    return _shell(title="Rapport d'analyse — " + filename,
+                  subtitle=f"Analyse {typ.upper()} · BTL2 Malware Analysis",
+                  kind_label="Rapport d'analyse BTL2", body=body, brand=brand)
+
+
+def _tech_from_caps(caps) -> set[str]:
+    m = {"inject": "T1055", "process": "T1055", "download": "T1105",
+         "persist": "T1547", "c2": "T1071.001", "exec": "T1059", "shell": "T1059"}
+    out = set()
+    for c in caps:
+        for k, t in m.items():
+            if k in str(c).lower():
+                out.add(t)
+    return out
+
+
+def _tech_from_type(analysis) -> set[str]:
+    t = analysis.get("type")
+    base = {"pdf": "T1204.002", "office": "T1059.005", "powershell": "T1059.001"}
+    out = {base[t]} if t in base else set()
+    if analysis.get("shellcode"):
+        out.add("T1055.001")
+    if analysis.get("powershell"):
+        out.add("T1059.001")
+    return out
+
+
+def _module_sections_html(analysis) -> str:
+    out = []
+    for key, label in (("pe", "Analyse PE"), ("pdf", "Analyse PDF"),
+                       ("office", "Analyse Office"), ("shellcode", "Analyse shellcode"),
+                       ("powershell", "Analyse PowerShell")):
+        mod = analysis.get(key)
+        if not mod:
+            continue
+        rows = "".join(
+            f"<tr><td>{_esc(k)}</td><td class=mono>{_esc(_short(v))}</td></tr>"
+            for k, v in mod.items())
+        out.append(f"<section><h2>{label}</h2><table><tbody>{rows}</tbody></table></section>")
+    return "\n".join(out)
+
+
+def _short(v) -> str:
+    s = str(v)
+    return s[:300] + ("…" if len(s) > 300 else "")
+
+
+def _verdict_text(sev: Severity) -> str:
+    return {Severity.CRITICAL: "Échantillon malveillant à fort impact — isolement et IR immédiats.",
+            Severity.HIGH: "Indicateurs malveillants marqués — traiter en priorité.",
+            Severity.MEDIUM: "Indicateurs suspects — investigation complémentaire requise.",
+            Severity.LOW: "Signaux faibles — surveiller.",
+            Severity.INFO: "Aucun indicateur malveillant détecté (échantillon inerte/bénin)."}[sev]
+
+
+def _confidence(sev, caps) -> str:
+    if sev >= Severity.HIGH or len(caps) >= 3:
+        return "élevée"
+    if sev == Severity.MEDIUM or caps:
+        return "moyenne"
+    return "faible (peu de signaux ; confirmer avec un échantillon réel)"
+
+
+def _malware_reco(sev, typ, caps, has_ioc) -> str:
+    r = []
+    if sev >= Severity.HIGH:
+        r.append("<li>Isoler l'hôte concerné et déclencher la procédure PICERL.</li>")
+    if has_ioc:
+        r.append("<li>Diffuser les IOC (hash, domaines, URL) au SIEM et au pare-feu.</li>")
+    r.append("<li>Corréler le SHA256 sur MalwareBazaar/VirusTotal pour attribution.</li>")
+    if typ == "pe":
+        r.append("<li>Reverse approfondi (Ghidra/radare2) si packer ou API suspectes.</li>")
+    if not caps and sev == Severity.INFO:
+        r.append("<li>Échantillon inerte : aucune action — utile comme témoin négatif en formation.</li>")
+    r.append("<li>Générer une règle YARA (YarGen) pour la détection future.</li>")
+    return "".join(r)
+
+
+def _malware_md(filename, typ, tri, sev, packed, iocs, caps, attack, analysis) -> str:
+    o = [f"# Rapport d'analyse BTL2 — {filename}\n",
+         f"> SYNDRAKON · {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')} · confidentiel\n",
+         f"\n**Verdict : {_SEV_FR[sev]}** — {_verdict_text(sev)}\n",
+         "\n## Identité",
+         f"- Type : `{typ}` · Taille : {tri.get('size','—')} o",
+         f"- MD5 : `{tri.get('md5','—')}`",
+         f"- SHA256 : `{tri.get('sha256','—')}`",
+         f"- Entropie : {tri.get('entropy',0):.3f} — {packed}",
+         "\n## Capacités",
+         ("- " + ", ".join(caps)) if caps else "- aucune",
+         "\n## IOC"]
+    o += [f"- {k} : {', '.join(v) if isinstance(v,list) else v}" for k, v in iocs.items() if v] or ["- aucun"]
+    o += ["\n## MITRE ATT&CK", ("- " + ", ".join(attack)) if attack else "- —",
+          "\n---", "_SYNDRAKON — © OPTIMIUM NEXUS LLC_"]
+    return "\n".join(o)
+
+
+# ----------------------------------------------------------------------------
+# 2) Rapport de conformité (ATT&CK → NIST CSF)
+# ----------------------------------------------------------------------------
+def compliance_report(graph: AttackSurfaceGraph, scope: Scope, *, brand=None,
+                      framework: str = "NIST CSF 2.0", fmt: str = "html") -> str:
+    counts = graph.counts()
+    sev = counts["severity"]
+    cov = attack_coverage(graph)
+    findings = _sorted_findings(graph)
+    total = len(findings)
+    remediated = sum(1 for f in findings
+                     if f.status in (FindingStatus.REMEDIATION_READY, FindingStatus.FALSE_POSITIVE))
+    cov_pct = round(100 * remediated / total) if total else 100
+    # regrouper par fonction CSF
+    funcs: dict[str, dict] = {}
+    for tid in cov:
+        fid, fname, sub = _CSF.get(tid, _CSF_DEFAULT)
+        f = funcs.setdefault(fid, {"name": fname, "subs": set(), "techs": []})
+        f["subs"].add(sub)
+        f["techs"].append(f"{tid} ({cov[tid]['name']})")
+
+    if fmt == "md":
+        o = [f"# Rapport de conformité — {scope.engagement_id}\n",
+             f"> Cadre : {framework} · SYNDRAKON · confidentiel\n",
+             f"\n- Findings : {total} · remédiation prête : {remediated} ({cov_pct}%)",
+             f"- Violations de périmètre bloquées : {len(scope.violations)}",
+             "\n## Couverture des contrôles (ATT&CK → CSF)"]
+        for fid, d in sorted(funcs.items()):
+            o.append(f"- **{fid} {d['name']}** : {', '.join(sorted(d['subs']))}")
+        return "\n".join(o)
+
+    func_rows = "".join(
+        f"<tr><td><b>{fid}</b> {_esc(d['name'])}</td>"
+        f"<td>{_esc('; '.join(sorted(d['subs'])))}</td>"
+        f"<td class=mono>{_esc(', '.join(d['techs']))}</td></tr>"
+        for fid, d in sorted(funcs.items())) or '<tr><td colspan=3 class=muted>Aucune technique observée.</td></tr>'
+    sla_rows = "".join(
+        f"<tr><td>{_sev_badge(f.severity)}</td><td>{_esc(f.title)}</td>"
+        f"<td class=mono>{_esc(f.target)}</td><td>{_esc(f.status.value)}</td>"
+        f"<td>{_sla_for(f.severity)}</td></tr>" for f in findings) \
+        or '<tr><td colspan=5 class=muted>Aucun finding.</td></tr>'
+    body = f"""
+ <section><h2>Attestation de périmètre</h2>
+  <div class=kv>
+   <div>Engagement</div><div class=mono>{_esc(scope.engagement_id)}</div>
+   <div>Périmètre autorisé</div><div class=mono>{_esc(', '.join(scope.allow) or '—')}</div>
+   <div>Exclusions</div><div class=mono>{_esc(', '.join(scope.deny) or '—')}</div>
+   <div>Violations bloquées</div><div>{len(scope.violations)} (garde-fou actif)</div>
+   <div>Cadre de référence</div><div>{_esc(framework)}</div>
+  </div></section>
+ <section><h2>Posture</h2>
+  <div class=cards>
+   <div class=card><div class=v>{total}</div><div class=l>Findings</div></div>
+   <div class=card><div class=v style=color:var(--sdk-critical)>{sev['critical']}</div><div class=l>Critiques</div></div>
+   <div class=card><div class=v style=color:var(--sdk-high)>{sev['high']}</div><div class=l>Élevés</div></div>
+   <div class=card><div class=v>{remediated}</div><div class=l>Remédiation prête</div></div>
+   <div class=card><div class=v>{cov_pct}%</div><div class=l>Couverture correctifs</div></div>
+  </div></section>
+ <section><h2>Couverture des contrôles — ATT&CK → {_esc(framework)}</h2>
+  <table><thead><tr><th>Fonction CSF</th><th>Sous-catégories</th><th>Techniques observées</th></tr></thead>
+   <tbody>{func_rows}</tbody></table></section>
+ <section><h2>Findings vs SLA</h2>
+  <table><thead><tr><th>Sév.</th><th>Vulnérabilité</th><th>Cible</th><th>Statut</th><th>SLA</th></tr></thead>
+   <tbody>{sla_rows}</tbody></table></section>
+ <section><h2>Déclaration</h2>
+  <p class=muted>Ce document présente la posture de conformité dérivée de l'engagement, mappée sur
+  {_esc(framework)} à partir des techniques MITRE ATT&CK observées. Il constitue une aide à la
+  décision et doit être validé par le RSSI / l'auditeur avant usage réglementaire.</p></section>"""
+    return _shell(title="Rapport de conformité", subtitle=f"{scope.engagement_id} · {framework}",
+                  kind_label="Conformité", body=body, brand=brand)
+
+
+def _sla_for(sev: Severity) -> str:
+    return {Severity.CRITICAL: "7 j", Severity.HIGH: "30 j", Severity.MEDIUM: "90 j",
+            Severity.LOW: "180 j", Severity.INFO: "—"}[sev]
+
+
+# ----------------------------------------------------------------------------
+# 3) Synthèse exécutive
+# ----------------------------------------------------------------------------
+def executive_summary(graph: AttackSurfaceGraph, scope: Scope, *, brand=None, fmt: str = "html") -> str:
+    counts = graph.counts()
+    sev = counts["severity"]
+    findings = _sorted_findings(graph)
+    top = findings[:5]
+    posture = ("CRITIQUE" if sev["critical"] else "À RISQUE" if sev["high"]
+               else "MODÉRÉE" if sev["medium"] else "SAINE")
+    if fmt == "md":
+        o = [f"# Synthèse exécutive — {scope.engagement_id}\n",
+             f"\n**Posture : {posture}** · {counts['findings']} findings "
+             f"(🔴 {sev['critical']} · 🟠 {sev['high']})\n", "\n## Risques prioritaires"]
+        o += [f"- {_SEV_FR[f.severity]} — {f.title} (`{f.target}`)" for f in top] or ["- aucun"]
+        return "\n".join(o)
+    top_rows = "".join(
+        f"<tr><td>{_sev_badge(f.severity)}</td><td>{_esc(f.title)}</td>"
+        f"<td class=mono>{_esc(f.target)}</td></tr>" for f in top) \
+        or '<tr><td colspan=3 class=muted>Aucun risque majeur.</td></tr>'
+    body = f"""
+ <section><div class=box><div class=verdict>Posture de sécurité : <b>{posture}</b></div>
+   <p class=muted>{counts['findings']} findings sur {counts['assets']} actifs ·
+   {sev['critical']} critiques, {sev['high']} élevés · {len(scope.violations)} tentatives hors périmètre bloquées.</p></div></section>
+ <section><h2>Risques prioritaires</h2>
+  <table><thead><tr><th>Sév.</th><th>Risque</th><th>Cible</th></tr></thead><tbody>{top_rows}</tbody></table></section>
+ <section><h2>Recommandations</h2><ul>
+  <li>Traiter d'abord les findings critiques/élevés selon les SLA (7 j / 30 j).</li>
+  <li>Rejouer les détections (boucle purple) pour fermer les angles morts.</li>
+  <li>Suivre la remédiation via le backlog priorisé jusqu'à clôture.</li></ul></section>"""
+    return _shell(title="Synthèse exécutive", subtitle=scope.engagement_id,
+                  kind_label="Direction", body=body, brand=brand)
+
+
+# ----------------------------------------------------------------------------
+# 4) Rapport d'engagement (thème commun amélioré) — HTML
+# ----------------------------------------------------------------------------
+def engagement_report(graph: AttackSurfaceGraph, scope: Scope, *, brand=None) -> str:
+    counts = graph.counts()
+    sev = counts["severity"]
+    cov = attack_coverage(graph)
+    rows = []
+    for f in _sorted_findings(graph):
+        tech = technique_for_finding(f)
+        attck = tech[0] if tech else "—"
+        ev = (f.evidence or "").strip()
+        ev = (ev[:400] + "…") if len(ev) > 400 else ev
+        rows.append(
+            f"<tr><td>{_sev_badge(f.severity)}</td><td>{_esc(f.title)}"
+            + (f'<div class="muted mono" style="margin-top:4px">{_esc(ev)}</div>' if ev else "")
+            + f"</td><td class=mono>{_esc(f.target)}</td><td class=mono>{_esc(f.source)}</td>"
+            f"<td>{attck}</td><td>{f.cvss or '—'}</td><td>{_esc(f.status.value)}</td></tr>")
+    cov_html = "".join(f"<span class=chip>{t} · {_esc(cov[t]['name'])}</span>" for t in sorted(cov)) \
+        or '<span class=muted>—</span>'
+    body = f"""
+ <section><div class=cards>
+  <div class=card><div class=v>{counts['assets']}</div><div class=l>Actifs</div></div>
+  <div class=card><div class=v style=color:var(--sdk-critical)>{sev['critical']}</div><div class=l>Critiques</div></div>
+  <div class=card><div class=v style=color:var(--sdk-high)>{sev['high']}</div><div class=l>Élevés</div></div>
+  <div class=card><div class=v style=color:var(--sdk-medium)>{sev['medium']}</div><div class=l>Moyens</div></div>
+  <div class=card><div class=v>{counts['findings']}</div><div class=l>Findings</div></div>
+ </div></section>
+ <section><h2>Couverture MITRE ATT&CK</h2><div>{cov_html}</div></section>
+ <section><h2>Findings</h2>
+  <table><thead><tr><th>Sév.</th><th>Vulnérabilité</th><th>Cible</th><th>Moteur</th><th>ATT&CK</th><th>CVSS</th><th>Statut</th></tr></thead>
+   <tbody>{''.join(rows) or '<tr><td colspan=7 class=muted>Aucun finding.</td></tr>'}</tbody></table></section>"""
+    return _shell(title="Rapport d'engagement", subtitle=scope.engagement_id,
+                  kind_label="Engagement", body=body, brand=brand)
+
+
+def render_doc(kind: str, graph: AttackSurfaceGraph, scope: Scope, *, brand=None,
+               fmt: str = "html") -> str:
+    if kind == "compliance":
+        return compliance_report(graph, scope, brand=brand, fmt=fmt)
+    if kind == "executive":
+        return executive_summary(graph, scope, brand=brand, fmt=fmt)
+    if kind == "engagement" and fmt == "html":
+        return engagement_report(graph, scope, brand=brand)
+    from .reporting import render
+    return render(graph, scope, fmt)

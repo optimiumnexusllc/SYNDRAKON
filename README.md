@@ -11,7 +11,7 @@
   <img alt="models" src="https://img.shields.io/badge/models-Ollama%20·%20vLLM-EC4899">
   <img alt="self-hosted" src="https://img.shields.io/badge/self--hosted-100%25-35D8A6">
   <img alt="engines" src="https://img.shields.io/badge/moteurs-5%2F5%20prouvés-35D8A6">
-  <img alt="tests" src="https://img.shields.io/badge/tests-104%20✓-22D3EE">
+  <img alt="tests" src="https://img.shields.io/badge/tests-111%20✓-22D3EE">
 </p>
 
 ---
@@ -154,7 +154,8 @@ syndrakon mcp                            # serveur MCP (stdio)
 | `syndrakon doctor` | **préflight** : python, config, périmètre, modèle, moteurs, docker, secrets, RBAC (sort non-zéro si bloquant) |
 | `syndrakon doctor --tools` | inventaire de l'**outillage externe** des labs (présent/absent par domaine) |
 | `syndrakon run --objective "<but>"` | lance un engagement autonome (planner → moteurs) |
-| `syndrakon report --format <md\|json\|sarif\|html>` | génère le rapport d'engagement |
+| `syndrakon report --format <..> --kind <engagement\|compliance\|executive>` | rapport d'engagement, de conformité (NIST CSF) ou synthèse exécutive |
+| `syndrakon malware <f> --report html` | rapport d'analyse BTL2 (HTML/MD) |
 | `syndrakon serve` | console web + API REST (`:8900`) |
 | `syndrakon mcp` | serveur MCP (stdio) |
 | `syndrakon tools` | liste le registre d'outils unifié |
