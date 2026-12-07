@@ -122,8 +122,11 @@ def _sev_badge(sev: Severity) -> str:
 # 1) Rapport d'analyse BTL2 (par échantillon / analyse)
 # ----------------------------------------------------------------------------
 def _sev_from_str(s) -> Severity:
+    if isinstance(s, Severity):
+        return s
+    txt = str(s).split(".")[-1].lower()
     for sv in Severity:
-        if sv.name.lower() == str(s).lower() or _SEV_FR[sv].lower() == str(s).lower():
+        if sv.name.lower() == txt or _SEV_FR[sv].lower() == txt:
             return sv
     return Severity.INFO
 
@@ -153,9 +156,31 @@ def malware_analysis_report(analysis: dict, *, brand=None, fmt: str = "html",
     attack_html = "".join(f"<span class=chip>{_esc(t)}</span>" for t in attack) or '<span class=muted>—</span>'
     strings_html = _esc("\n".join(strings_sample[:30])) or "—"
     reco = _malware_reco(sev, typ, caps, bool(iocs))
+    sc = analysis.get("scoring") or {}
+    risk_html = ""
+    if sc:
+        frows = "".join(
+            f"<tr><td>{_esc(f['name'])}</td><td>{_esc(f['category'])}</td>"
+            f"<td style=text-align:right>+{f['points']}</td><td class=mono>{_esc(f.get('detail',''))}</td></tr>"
+            for f in sorted(sc.get("factors", []), key=lambda x: x["points"], reverse=True))
+        atk = "".join(
+            f"<tr><td class=mono>{_esc(a['id'])}</td><td>{_esc(a['name'])}</td><td>{_esc(a['tactic'])}</td></tr>"
+            for a in sc.get("attack", []))
+        risk_html = f"""
+ <section><h2>Analyse du risque (verdict explicable)</h2>
+  <div class=box><p>{_esc(sc.get('rationale',''))}</p>
+   <div class=kv><div>Score</div><div><b>{sc.get('score',0)}</b> / seuils 5·15·45·80</div>
+    <div>Confiance</div><div>{_esc(sc.get('confidence','—'))}</div></div></div>
+  <h3>Facteurs de score</h3>
+  <table><thead><tr><th>Facteur</th><th>Catégorie</th><th>Points</th><th>Preuve</th></tr></thead>
+   <tbody>{frows or '<tr><td colspan=4 class=muted>Aucun facteur de risque — échantillon inerte.</td></tr>'}</tbody></table>
+  <h3>Matrice MITRE ATT&CK</h3>
+  <table><thead><tr><th>Technique</th><th>Nom</th><th>Tactique</th></tr></thead>
+   <tbody>{atk or '<tr><td colspan=3 class=muted>Aucune technique associée.</td></tr>'}</tbody></table></section>"""
     body = f"""
  <section><div class=box><div class=verdict>Verdict : {_sev_badge(sev)}
    <span class=muted>{_esc(_verdict_text(sev))}</span></div></div></section>
+ {risk_html}
  <section><h2>Identité de l'échantillon</h2>
   <div class=kv>
    <div>Nom</div><div class=mono>{_esc(filename)}</div>
@@ -172,7 +197,7 @@ def malware_analysis_report(analysis: dict, *, brand=None, fmt: str = "html",
    <tbody>{ioc_rows or '<tr><td colspan=2 class=muted>Aucun IOC extrait.</td></tr>'}</tbody></table></section>
  {mod_html}
  <section><h2>Chaînes notables</h2><pre>{strings_html}</pre></section>
- <section><h2>MITRE ATT&CK</h2><div>{attack_html}</div></section>
+ {'' if sc else f'<section><h2>MITRE ATT&CK</h2><div>{attack_html}</div></section>'}
  <section><h2>Recommandations analyste</h2><ul>{reco}</ul></section>
  <section><h2>Grille BTL2</h2>
   <div class=kv>
