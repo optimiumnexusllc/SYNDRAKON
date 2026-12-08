@@ -19,11 +19,10 @@ info "réinstallation de syndrakon-core (avec extras d'analyse)"
 python3 -m pip install -e "$ROOT/core[malware]" --quiet --break-system-packages 2>/dev/null \
   || python3 -m pip install -e "$ROOT/core[malware]" --quiet
 
-# rafraîchir les échantillons des labs si une arborescence existe déjà
-if [ -d "$HOME/samples" ]; then
-  info "rafraîchissement des échantillons des labs (~/samples)"
-  python3 "$ROOT/scripts/gen_samples.py" "$HOME/samples" >/dev/null && ok "échantillons à jour" || warn "échantillons non régénérés"
-fi
+# (re)générer les échantillons des labs — requis par la page « Labs BTL2 »,
+# y compris pour une installation antérieure à leur introduction.
+info "échantillons des labs (~/samples)"
+python3 "$ROOT/scripts/gen_samples.py" "$HOME/samples" >/dev/null && ok "échantillons à jour" || warn "échantillons non régénérés"
 
 # outillage externe (optionnel, root)
 if [ "$WITH_TOOLS" = 1 ]; then

@@ -14,16 +14,21 @@ name: syndrakon
 services:
   core:
     build: ./core
-    image: optimiumnexus/syndrakon-core:0.35.0
+    image: optimiumnexus/syndrakon-core:0.36.0
     command: uvicorn syndrakon.api:app --host 0.0.0.0 --port 8900
     ports: ["8900:8900"]
     env_file: [.env]
+    environment:
+      # Les échantillons des labs (générés côté hôte par install.sh / update.sh)
+      # sont montés ici pour que la console Dockerisée les trouve.
+      SYNDRAKON_SAMPLES: /app/samples
     volumes:
       - ./config:/app/config:ro
       - ./dashboard:/app/dashboard:ro
       - ./brand:/app/brand:ro
       - ./vendor:/app/vendor:ro
       - ./runs:/app/runs
+      - ${HOME}/samples:/app/samples
     depends_on:
       neo4j: {condition: service_healthy}
       postgres: {condition: service_healthy}
