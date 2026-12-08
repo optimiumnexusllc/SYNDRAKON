@@ -148,7 +148,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
     <div class="loginErr" id="loginErr"></div>
     <div class="loginHint">Générez un jeton : <span class="mono">syndrakon token</span></div>
   </div>
-  <div class="loginFoot"><b id="loginVer">v0.30.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
+  <div class="loginFoot"><b id="loginVer">v0.31.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
 </div>
 
 <div class="app">
@@ -178,10 +178,12 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <a data-p="malware"><span class="ic">⬢</span>Analyse malware</a>
       <a data-p="hunting"><span class="ic">◎</span>Threat hunting</a>
       <a data-p="siem"><span class="ic">▦</span>SIEM</a>
+      <div class="grp">Formation</div>
+      <a data-p="labs"><span class="ic">▣</span>Labs BTL2</a>
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.30.0</b><br><span class="sl">●</span> modèle local connecté</div>
+    <div class="foot"><b id="brandVer">v0.31.0</b><br><span class="sl">●</span> modèle local connecté</div>
   </aside>
 
   <div class="main">
@@ -363,6 +365,12 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
         </div>
       </section>
 
+      <section class="page" id="labs">
+        <div class="card"><div class="hd"><h3>Labs BTL2 — 36 travaux pratiques intégrés</h3><span class="tag">formation</span></div>
+          <div class="bd"><p class="muted" style="font-size:12.5px">Chaque lab du guide est intégré à SYNDRAKON : objectif, commande prête à lancer, technique MITRE ATT&amp;CK et compétence visée. Regroupés par domaine.</p>
+          <div id="labsBody" class="mt"></div></div></div>
+      </section>
+
     </div>
   </div>
 </div>
@@ -414,11 +422,27 @@ function applyBrand(b){
 }
 
 /* ---- routing ---- */
-const titles={overview:'Vue d\'ensemble',purple:'Purple · couverture',vulns:'Vulnérabilités',reports:'Rapports',malware:'Analyse malware',hunting:'Threat hunting',siem:'SIEM',whitelabel:'White-label'};
+const titles={overview:'Vue d\'ensemble',purple:'Purple · couverture',vulns:'Vulnérabilités',reports:'Rapports',malware:'Analyse malware',hunting:'Threat hunting',siem:'SIEM',labs:'Labs BTL2',whitelabel:'White-label'};
 $('#nav').addEventListener('click',e=>{const a=e.target.closest('a[data-p]');if(!a)return;
   $$('.nav a').forEach(x=>x.classList.remove('on'));a.classList.add('on');
   const p=a.dataset.p;$$('.page').forEach(x=>x.classList.remove('on'));$('#'+p).classList.add('on');
-  $('#pageTitle').textContent=titles[p];if(p==='overview')startCounters();if(p==='purple')setRing(100);if(p==='hunting')drawBeacon();if(p==='reports')pickFmt('html');});
+  $('#pageTitle').textContent=titles[p];if(p==='overview')startCounters();if(p==='purple')setRing(100);if(p==='hunting')drawBeacon();if(p==='reports')pickFmt('html');if(p==='labs')loadLabs();});
+
+/* ---- Labs BTL2 catalog ---- */
+let _labsLoaded=false;
+async function loadLabs(){if(_labsLoaded)return;
+  let data=SERVED?await api('/api/labs'):null;
+  if(!data||!data.labs){$('#labsBody').innerHTML='<p class="muted" style="font-size:12px">Servez la console (<span class="mono">syndrakon serve</span>) pour charger le catalogue des 36 labs. CLI : <span class="mono">syndrakon labs</span>.</p>';return;}
+  _labsLoaded=true;renderLabs(data);}
+function renderLabs(data){const g={};data.labs.forEach(l=>{(g[l.domain]=g[l.domain]||[]).push(l);});
+  $('#labsBody').innerHTML=Object.keys(g).map(dom=>`
+    <div class="hd" style="margin-top:16px"><h3>${dom}</h3><span class="tag">${g[dom].length} labs</span></div>
+    <table><thead><tr><th>#</th><th>Lab</th><th>ATT&CK</th><th>Objectif · compétence</th><th>Commande</th></tr></thead><tbody>${g[dom].map(l=>`
+      <tr><td class="mono">${String(l.n).padStart(2,'0')}</td>
+      <td><b>${l.title}</b><div class="muted" style="font-size:10px">${l.module}</div></td>
+      <td class="mono">${l.attack}</td>
+      <td style="font-size:11px">${l.objective||''}<div class="muted" style="font-size:10px;margin-top:2px">↳ ${l.learn||''}</div></td>
+      <td class="mono" style="font-size:10px">${(l.command||'').replace(/</g,'&lt;')}</td></tr>`).join('')}</tbody></table>`).join('');}
 
 /* ---- animated counters ---- */
 function startCounters(){$$('#overview [data-count]').forEach(el=>{const t=+el.dataset.count,s=el.dataset.suffix||'';let n=0;

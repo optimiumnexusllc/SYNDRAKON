@@ -259,6 +259,13 @@ def malware(req: MalwareReq) -> dict:
     return res
 
 
+@app.get("/api/labs")
+def labs() -> dict:
+    """Catalogue des 36 labs BTL2 intégrés (objectif, commande, ATT&CK)."""
+    from .labs import CATALOG, by_domain
+    return {"domains": list(by_domain().keys()), "labs": CATALOG}
+
+
 @app.post("/api/malware/report")
 def malware_report(req: MalwareReq) -> Response:
     """Rapport d'analyse BTL2 (HTML) depuis un fichier base64."""

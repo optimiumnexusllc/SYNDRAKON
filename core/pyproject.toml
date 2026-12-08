@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "syndrakon-core"
-version = "0.30.0"
+version = "0.31.0"
 description = "SYNDRAKON — Unified Autonomous Offensive Intelligence (orchestration layer)"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -48,3 +48,4 @@ select = ["E", "F", "I", "W"]
 "**/reporting_docs.py" = ["E501"]
 "**/malware/scoring.py" = ["E501"]
 "**/malware/knowledge.py" = ["E501"]
+"**/labs.py" = ["E501"]

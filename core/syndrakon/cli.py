@@ -139,6 +139,27 @@ def _doctor_tools() -> int:
     return 0
 
 
+def cmd_labs(n: int | None = None) -> int:
+    from .labs import by_domain, get
+    if n is not None:
+        lab = get(n)
+        if not lab:
+            print(f"lab {n} introuvable (1–36)")
+            return 1
+        print(f"\n\033[1;35mLAB {lab['n']:02d} — {lab['title']}\033[0m")
+        print(f"  Domaine  : {lab['domain']} · Module : {lab['module']} · ATT&CK : {lab['attack']}")
+        print(f"  Objectif : {lab['objective']}")
+        print(f"  Apprend  : {lab['learn']}")
+        print(f"  Lancer   : \033[36m{lab['command']}\033[0m\n")
+        return 0
+    for dom, labs in by_domain().items():
+        print(f"\n\033[1;36m{dom}\033[0m")
+        for lab in labs:
+            print(f"  {lab['n']:02d} · {lab['title']:42s} {lab['attack']}")
+    print("\nDétail : syndrakon lab <n>")
+    return 0
+
+
 def cmd_tools(s: Settings) -> int:
     from .tools.registry import ToolRegistry
     reg = ToolRegistry({a.name for a in s.adapters})
@@ -378,6 +399,10 @@ def main(argv: list[str] | None = None) -> int:
     p_doc = sub.add_parser("doctor")
     p_doc.add_argument("--tools", action="store_true",
                        help="vérifie l'outillage externe des labs")
+    p_labs = sub.add_parser("labs")
+    p_labs.add_argument("n", nargs="?", type=int, help="numéro de lab (détail)")
+    p_lab = sub.add_parser("lab")
+    p_lab.add_argument("n", type=int, help="numéro de lab (1–36)")
     sub.add_parser("tools")
     sub.add_parser("defense")
     sub.add_parser("brand")
@@ -422,6 +447,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "malware":
         _hdr()
         return cmd_malware(args.file, args.report, args.out)
+    if args.cmd in ("labs", "lab"):
+        return cmd_labs(getattr(args, "n", None))
     if args.cmd == "scan":
         _hdr()
         return cmd_scan(args.scanner, args.target)
@@ -438,6 +465,8 @@ def main(argv: list[str] | None = None) -> int:
     return {
         "check": lambda: cmd_check(s),
         "doctor": lambda: cmd_doctor(s, getattr(args, "tools", False)),
+        "labs": lambda: cmd_labs(getattr(args, "n", None)),
+        "lab": lambda: cmd_labs(args.n),
         "tools": lambda: cmd_tools(s),
         "run": lambda: cmd_run(s, args.objective, args.waves),
         "report": lambda: cmd_report(s, args.format, args.kind),
