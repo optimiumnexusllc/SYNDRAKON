@@ -6,12 +6,12 @@
 <i>Plateforme agentique unifiée de pentest autonome — auto-hébergée, modèle local d'abord.</i></p>
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/status-v0.32.0%20·%20alpha-8B5CF6">
+  <img alt="status" src="https://img.shields.io/badge/status-v0.33.0%20·%20alpha-8B5CF6">
   <img alt="license" src="https://img.shields.io/badge/core-Apache--2.0-22D3EE">
   <img alt="models" src="https://img.shields.io/badge/models-Ollama%20·%20vLLM-EC4899">
   <img alt="self-hosted" src="https://img.shields.io/badge/self--hosted-100%25-35D8A6">
   <img alt="engines" src="https://img.shields.io/badge/moteurs-5%2F5%20prouvés-35D8A6">
-  <img alt="tests" src="https://img.shields.io/badge/tests-125%20✓-22D3EE">
+  <img alt="tests" src="https://img.shields.io/badge/tests-129%20✓-22D3EE">
 </p>
 
 ---
@@ -98,6 +98,7 @@ et [`docs/ENGINE_CONTRACT.md`](docs/ENGINE_CONTRACT.md).
 - **White-label** — un seul fichier `config/branding.yaml` rebrande tout le produit (nom, tagline, couleurs, logo) ; sert la console (`/api/branding`, `/branding.css`), les rapports HTML, **et le système hôte** (shell, splash Plymouth, GRUB). `syndrakon brand` / `syndrakon appliance`.
 - **Déploiement industrialisé** — `./install.sh --all` (idempotent : cœur + extras, secrets forts, **outillage des labs**, service systemd, branding), `scripts/update.sh`, playbook Ansible multi-hôtes, **image ISO auto-installable** brandée ([`deploy/iso/`](deploy/iso/README.md)). Voir [`docs/DEPLOY.md`](docs/DEPLOY.md).
 - **Catalogue de formation (36 labs BTL2)** — chaque lab du guide intégré à la plateforme : objectif, commande prête à lancer, technique MITRE ATT&CK et compétence visée. Page console « Labs BTL2 », API `/api/labs`, CLI `syndrakon labs`.
+- **Workflow SOC enterprise (analyse de malware)** — pipeline complet en 9 phases selon les standards (SANS/Zeltser, MITRE ATT&CK, pyramide de la douleur, STIX 2.1, détection-as-code, PICERL) : chaîne de possession, triage, analyse statique, classification/famille, IOC priorisés + bundle STIX, génération de règles **YARA + Sigma**, playbook de réponse, et **dossier SOC** exportable. `syndrakon analyze <f>`, API `/api/malware/workflow`, bouton console « Workflow SOC complet ».
 - **Analyse de malware explicable** — verdict de sévérité calculé par un moteur de scoring transparent : chaque facteur est pondéré et justifié (capacités/API, entropie/packing, macros, JS, shellcode, obfuscation PowerShell, réputation threat-intel), avec cartographie MITRE ATT&CK (technique/tactique) et niveau de confiance. Les modules PE/PDF/Office/shellcode/PowerShell pondèrent la sévérité.
 - **Provisionnement de l'outillage** — `deploy/provision/tools.sh` (ou `install.sh --with-tools`) pose la chaîne d'outils externes des 36 labs (YARA, ssdeep, radare2, FLOSS/capa, oletools, chainsaw, Nmap/Nikto/WPScan/OpenVAS…) ; `syndrakon doctor --tools` fait l'inventaire présent/absent. Les analyzers *natifs* de SYNDRAKON fonctionnent sans ces binaires (dégradation gracieuse) ; ils les complètent pour les labs.
 - **Persistance & API** — store **SQLite** (engagements, findings, scans) + **API REST** complète ; console branchée en direct.

@@ -148,7 +148,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
     <div class="loginErr" id="loginErr"></div>
     <div class="loginHint">Générez un jeton : <span class="mono">syndrakon token</span></div>
   </div>
-  <div class="loginFoot"><b id="loginVer">v0.32.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
+  <div class="loginFoot"><b id="loginVer">v0.33.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
 </div>
 
 <div class="app">
@@ -183,7 +183,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.32.0</b><br><span class="sl">●</span> modèle local connecté</div>
+    <div class="foot"><b id="brandVer">v0.33.0</b><br><span class="sl">●</span> modèle local connecté</div>
   </aside>
 
   <div class="main">
@@ -545,7 +545,25 @@ function uploadMalware(input){const f=input.files[0];if(!f)return;const rd=new F
       ${res.scoring&&res.scoring.indicators&&res.scoring.indicators.length?`<div class="muted mt" style="font-size:11px;text-transform:uppercase;letter-spacing:1px">Indicateurs &amp; preuves</div><table><thead><tr><th>Indicateur</th><th>Preuve</th><th>ATT&CK</th><th>Explication · lab</th></tr></thead><tbody>${res.scoring.indicators.map(i=>`<tr><td><b>${i.name}</b><div class="muted" style="font-size:10px">${i.category||''}</div></td><td class="mono" style="font-size:10px">${(i.evidence||'').replace(/</g,'&lt;')}</td><td class="mono">${i.attack||'—'}</td><td style="font-size:11px">${i.explanation||''}${i.lab?`<div class="muted" style="font-size:10px">↳ ${i.lab}</div>`:''}</td></tr>`).join('')}</tbody></table>`:''}
       <div class="wrap mt">${(t.capabilities||[]).map(c=>`<span class="chip">${c}</span>`).join('')}</div>
       ${res.attack&&res.attack.length?`<div class="wrap mt">${res.attack.map(a=>`<span class="chip">${a.id} · ${a.tactic}</span>`).join('')}</div>`:''}
-      <div class="wrap mt"><button class="btn pri" onclick="mwReport()">Rapport BTL2 ↗</button></div></div>`;};
+      <div class="wrap mt"><button class="btn pri" onclick="mwReport()">Rapport BTL2 ↗</button>
+      <button class="btn" onclick="mwWorkflow()">Workflow SOC complet</button>
+      <button class="btn" onclick="mwWorkflowReport()">Dossier SOC ↗</button></div>
+      <div id="wfout"></div></div>`;};
+async function mwWorkflow(){if(!SERVED){alert('Disponible avec la console servie.');return;}if(!_lastMw)return;
+  $('#wfout').innerHTML='<p class="muted mt" style="font-size:12px">Exécution du workflow SOC…</p>';
+  const wf=await api('/api/malware/workflow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data_b64:_lastMw.b64,filename:_lastMw.name})});
+  if(!wf){$('#wfout').innerHTML='<p class="err">Échec.</p>';return;}
+  const ph=wf.phases.map(p=>`<tr><td style="font-size:11px">${p.phase}</td><td><span class="sev ${p.status==='done'?'low':'medium'}">${p.status}</span></td><td class="muted" style="font-size:10px">${p.summary}</td></tr>`).join('');
+  const pb=wf.response.map(s=>`<tr><td><b>${s.phase}</b></td><td style="font-size:11px">${s.action}</td></tr>`).join('');
+  $('#wfout').innerHTML=`<div class="hd" style="margin-top:14px"><h3>Workflow SOC</h3><span class="tag">${wf.verdict.severity} · ${wf.classification.family}</span></div>
+    <div class="muted" style="font-size:10px;text-transform:uppercase;letter-spacing:1px;margin-top:8px">Phases</div>
+    <table><tbody>${ph}</tbody></table>
+    <div class="muted" style="font-size:10px;text-transform:uppercase;letter-spacing:1px;margin-top:10px">Réponse PICERL</div>
+    <table><tbody>${pb}</tbody></table>
+    <div class="muted" style="font-size:10px;text-transform:uppercase;letter-spacing:1px;margin-top:10px">Règle YARA générée</div>
+    <pre class="code" style="font-size:10px">${(wf.detections.yara||'').replace(/</g,'&lt;')}</pre>`;}
+async function mwWorkflowReport(){if(!SERVED){alert('Disponible avec la console servie.');return;}if(!_lastMw)return;
+  await _openHtml('/api/malware/workflow/report',{method:'POST',body:JSON.stringify({data_b64:_lastMw.b64,filename:_lastMw.name})});}
   rd.readAsDataURL(f);}
 function demoMalware(){$('#mwout').innerHTML=`<div class="mt">
   <div class="statline"><span class="muted">Type</span><b>PE (exécutable Windows)</b></div>

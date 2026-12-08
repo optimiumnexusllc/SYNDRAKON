@@ -273,6 +273,30 @@ def labs_run(n: int) -> dict:
     return run_lab(n)
 
 
+@app.post("/api/malware/workflow")
+def malware_workflow(req: MalwareReq) -> dict:
+    """Workflow SOC complet (JSON) depuis un fichier base64."""
+    try:
+        data = base64.b64decode(req.data_b64)
+    except Exception:
+        raise HTTPException(400, "data_b64 invalide")
+    from .defense.malware.workflow import build_workflow
+    return build_workflow(data, filename=req.filename or "échantillon")
+
+
+@app.post("/api/malware/workflow/report")
+def malware_workflow_report(req: MalwareReq) -> Response:
+    """Rapport SOC (HTML) du workflow complet."""
+    try:
+        data = base64.b64decode(req.data_b64)
+    except Exception:
+        raise HTTPException(400, "data_b64 invalide")
+    from . import reporting_docs
+    from .defense.malware.workflow import build_workflow
+    wf = build_workflow(data, filename=req.filename or "échantillon")
+    return Response(reporting_docs.malware_workflow_report(wf), media_type="text/html")
+
+
 @app.post("/api/malware/report")
 def malware_report(req: MalwareReq) -> Response:
     """Rapport d'analyse BTL2 (HTML) depuis un fichier base64."""

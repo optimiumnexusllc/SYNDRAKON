@@ -314,6 +314,70 @@ def _malware_md(filename, typ, tri, sev, packed, iocs, caps, attack, analysis) -
     return "\n".join(o)
 
 
+def malware_workflow_report(wf: dict, *, brand=None, fmt: str = "html") -> str:
+    """Rapport SOC enterprise : dossier d'analyse complet multi-phases."""
+    coc = wf.get("chain_of_custody", {})
+    v = wf.get("verdict", {})
+    cls = wf.get("classification", {})
+    sev = _sev_from_str(v.get("severity", "info"))
+    if fmt == "md":
+        o = [f"# Dossier SOC — {coc.get('filename','échantillon')}\n",
+             f"> {coc.get('submission_id','')} · {coc.get('received_at','')}\n",
+             f"\n**Verdict : {_SEV_FR[sev]}** (score {v.get('score',0)}, {v.get('confidence','')})",
+             f"\nFamille : {cls.get('family','')}\n", "\n## Phases"]
+        o += [f"- {p['phase']} — {p['status']}" for p in wf.get("phases", [])]
+        return "\n".join(o)
+
+    phases = "".join(
+        f"<tr><td>{_esc(p['phase'])}</td>"
+        f"<td><span class='sev {'low' if p['status']=='done' else 'medium'}'>{_esc(p['status'])}</span></td>"
+        f"<td style=font-size:12px>{_esc(p['summary'])}</td></tr>" for p in wf.get("phases", []))
+    inds = wf.get("indicators", [])
+    irows = "".join(
+        f"<tr><td><b>{_esc(i['name'])}</b></td><td class=mono style=font-size:11px>{_esc(i.get('evidence',''))}</td>"
+        f"<td class=mono>{_esc(i.get('attack') or '—')}</td><td style=font-size:12px>{_esc(i.get('explanation',''))}"
+        + (f"<div class=muted style=font-size:11px>↳ {_esc(i['lab'])}</div>" if i.get('lab') else "")
+        + "</td></tr>" for i in inds)
+    ioc = wf.get("iocs", {})
+    iocrows = "".join(
+        f"<tr><td>{_esc(p['type'])}</td><td class=mono>{_esc(p['value'])}</td>"
+        f"<td>{_esc(p['pain'])} (rang {p['rank']})</td></tr>" for p in ioc.get("pyramid", []))
+    det = wf.get("detections", {})
+    pb = "".join(f"<tr><td><b>{_esc(s['phase'])}</b></td><td style=font-size:12px>{_esc(s['action'])}</td></tr>"
+                 for s in wf.get("response", []))
+    atk = "".join(f"<span class=chip>{_esc(a['id'])} · {_esc(a['tactic'])}</span>" for a in wf.get("attack", []))
+    body = f"""
+ <section><div class=box><div class=verdict>Verdict : {_sev_badge(sev)}
+   <span class=muted>score {v.get('score',0)} · confiance {_esc(v.get('confidence','—'))} · famille : {_esc(cls.get('family',''))}</span></div>
+   <p class=muted style=font-size:12px>{_esc(v.get('rationale',''))}</p></div></section>
+ <section><h2>Chaîne de possession</h2>
+  <div class=kv>
+   <div>Dossier</div><div class=mono>{_esc(coc.get('submission_id',''))}</div>
+   <div>Réception</div><div>{_esc(coc.get('received_at',''))}</div>
+   <div>Fichier</div><div class=mono>{_esc(coc.get('filename',''))} · {coc.get('size','')} o</div>
+   <div>SHA256</div><div class=mono>{_esc(coc.get('sha256',''))}</div>
+   <div>MD5</div><div class=mono>{_esc(coc.get('md5',''))}</div>
+  </div></section>
+ <section><h2>Workflow d'analyse (phases)</h2>
+  <table><thead><tr><th>Phase</th><th>Statut</th><th>Résumé</th></tr></thead><tbody>{phases}</tbody></table></section>
+ <section><h2>Indicateurs &amp; preuves</h2>
+  <table><thead><tr><th>Indicateur</th><th>Preuve</th><th>ATT&CK</th><th>Explication · lab</th></tr></thead>
+   <tbody>{irows or '<tr><td colspan=4 class=muted>Aucun — échantillon inerte.</td></tr>'}</tbody></table>
+  <h3>Couverture ATT&CK</h3><div>{atk or '<span class=muted>—</span>'}</div></section>
+ <section><h2>IOC — priorisation (pyramide de la douleur)</h2>
+  <table><thead><tr><th>Type</th><th>Valeur</th><th>Douleur adversaire</th></tr></thead>
+   <tbody>{iocrows or '<tr><td colspan=3 class=muted>Aucun IOC.</td></tr>'}</tbody></table>
+  <p class=muted style=font-size:11px>Bundle STIX 2.1 disponible dans l'export JSON (partage MISP/TIP).</p></section>
+ <section><h2>Ingénierie de détection</h2>
+  <h3>Règle YARA (générée)</h3><pre>{_esc(det.get('yara',''))}</pre>
+  {('<h3>Règle Sigma (comportement)</h3><pre>'+_esc(det.get('sigma',''))+'</pre>') if det.get('sigma') else ''}</section>
+ <section><h2>Réponse à incident (PICERL)</h2>
+  <table><tbody>{pb}</tbody></table></section>"""
+    return _shell(title="Dossier SOC — " + coc.get("filename", "échantillon"),
+                  subtitle=f"{coc.get('submission_id','')} · workflow d'analyse complet",
+                  kind_label="SOC · Malware Analysis", body=body, brand=brand)
+
+
 # ----------------------------------------------------------------------------
 # 2) Rapport de conformité (ATT&CK → NIST CSF)
 # ----------------------------------------------------------------------------

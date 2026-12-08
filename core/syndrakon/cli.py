@@ -139,6 +139,30 @@ def _doctor_tools() -> int:
     return 0
 
 
+def cmd_analyze(path: str, out: str | None = None) -> int:
+    """Workflow SOC complet : écrit un dossier d'analyse (rapport + IOC + règles)."""
+    from . import reporting_docs
+    from .defense.malware.workflow import build_workflow
+    data = Path(path).read_bytes()
+    wf = build_workflow(data, filename=Path(path).name)
+    d = Path(out) if out else Path(f"cases/{wf['chain_of_custody']['submission_id']}")
+    d.mkdir(parents=True, exist_ok=True)
+    import json as _json
+    (d / "report.html").write_text(reporting_docs.malware_workflow_report(wf), encoding="utf-8")
+    (d / "analysis.json").write_text(
+        _json.dumps(wf, default=str, ensure_ascii=False, indent=2), encoding="utf-8")
+    (d / "iocs.stix.json").write_text(
+        _json.dumps(wf["iocs"]["stix"], ensure_ascii=False, indent=2), encoding="utf-8")
+    (d / "rule.yar").write_text(wf["detections"]["yara"], encoding="utf-8")
+    if wf["detections"]["sigma"]:
+        (d / "rule.sigma.yml").write_text(wf["detections"]["sigma"], encoding="utf-8")
+    v = wf["verdict"]
+    print(f"\n  Verdict : {v['severity']} (score {v['score']}, {v['confidence']})")
+    print(f"  Famille : {wf['classification']['family']}")
+    print(f"  Dossier SOC écrit : {d}/ (report.html · analysis.json · iocs.stix.json · rule.yar)")
+    return 0
+
+
 def cmd_labs(n: int | None = None) -> int:
     from .labs import by_domain, get
     if n is not None:
@@ -414,6 +438,9 @@ def main(argv: list[str] | None = None) -> int:
     pm.add_argument("file")
     pm.add_argument("--report", choices=["html", "md"], help="écrit un rapport d'analyse BTL2")
     pm.add_argument("-o", "--out", help="chemin du rapport")
+    pa = sub.add_parser("analyze")
+    pa.add_argument("file")
+    pa.add_argument("-o", "--out", help="dossier SOC de sortie")
     from .defense.scanners import SCANNERS as _SC
     psc = sub.add_parser("scan")
     psc.add_argument("scanner", choices=list(_SC))
@@ -447,6 +474,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "malware":
         _hdr()
         return cmd_malware(args.file, args.report, args.out)
+    if args.cmd == "analyze":
+        _hdr()
+        return cmd_analyze(args.file, args.out)
     if args.cmd in ("labs", "lab"):
         return cmd_labs(getattr(args, "n", None))
     if args.cmd == "scan":
