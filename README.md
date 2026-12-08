@@ -6,7 +6,7 @@
 <i>Plateforme agentique unifiée de pentest autonome — auto-hébergée, modèle local d'abord.</i></p>
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/status-v0.43.1%20·%20alpha-8B5CF6">
+  <img alt="status" src="https://img.shields.io/badge/status-v0.43.2%20·%20alpha-8B5CF6">
   <img alt="license" src="https://img.shields.io/badge/core-Apache--2.0-22D3EE">
   <img alt="models" src="https://img.shields.io/badge/models-Ollama%20·%20vLLM-EC4899">
   <img alt="self-hosted" src="https://img.shields.io/badge/self--hosted-100%25-35D8A6">
@@ -20,7 +20,7 @@
 
 [Qu'est-ce que SYNDRAKON ?](#-quest-ce-que-syndrakon-) · [Captures d'écran](#-captures-décran) ·
 [Fonctionnalités](#-fonctionnalités) · [Volet défensif](#️-volet-défensif-purple-team) ·
-[Démarrage rapide](#-démarrage-rapide) · [CLI](#-référence-cli) · [API REST](#-api-rest) ·
+[Démarrage rapide](#-démarrage-rapide) · [Rapports PDF](#-rapports-pdf) · [CLI](#-référence-cli) · [API REST](#-api-rest) ·
 [Vérification](#-vérification) · [Usage autorisé](#️-usage-autorisé-uniquement) ·
 [Modèle local](#-modèle-local-dabord-ollama--vllm) · [Architecture](#-architecture) ·
 [Structure](#-structure) · [Licences](#-licences)
@@ -103,6 +103,7 @@ et [`docs/ENGINE_CONTRACT.md`](docs/ENGINE_CONTRACT.md).
 - **Provisionnement de l'outillage** — `deploy/provision/tools.sh` (ou `install.sh --with-tools`) pose la chaîne d'outils externes des 36 procédures (YARA, ssdeep, radare2, FLOSS/capa, oletools, chainsaw, Nmap/Nikto/WPScan/OpenVAS…) ; `syndrakon doctor --tools` fait l'inventaire présent/absent. Les analyzers *natifs* de SYNDRAKON fonctionnent sans ces binaires (dégradation gracieuse) ; ils les complètent pour les procédures.
 - **Persistance & API** — store **SQLite** (engagements, findings, scans) + **API REST** complète ; console branchée en direct.
 - **Console actionnable** — chaque test/analyse se lance depuis l'interface web : analyse de fichier (malware, glisser-déposer), lancement de scan (Nmap/OpenVAS/Nikto/WPScan/NSE → backlog), détection de beacons, recherche SIEM, génération et prévisualisation de rapport. Servie en même origine que l'API (`syndrakon serve`).
+- **Export PDF des rapports** — chaque rapport (procédure, analyse BTL2, dossier SOC) se télécharge en **PDF** d'un clic (`?format=pdf`), avec un thème d'impression dédié. Rendu par **WeasyPrint** (embarqué dans l'image Docker) ou, à défaut, chromium / wkhtmltopdf ; sinon repli sur l'impression navigateur. Le dossier ZIP d'une procédure embarque aussi `report.pdf`. Voir [Rapports PDF](#-rapports-pdf).
 - **Observabilité** — `/healthz` (liveness) et `/metrics` (exposition **Prometheus** : engagements, findings par sévérité, requêtes).
 - **Journal d'audit inviolable** — chaque décision de périmètre, verdict d'approbation et dispatch est **chaîné par hash** (toute altération est détectée) dans `runs/<eng>/audit.jsonl`.
 - **Double approbation (four-eyes)** — les actions CRITICAL exigent deux approbateurs distincts.
@@ -149,6 +150,32 @@ syndrakon mcp                            # serveur MCP (stdio)
 
 ---
 
+## 🖨 Rapports PDF
+
+Tous les rapports (procédure, analyse BTL2, dossier SOC) sont exportables en **PDF**
+depuis la console — boutons **« Rapport PDF ⤓ »** / **« Dossier PDF ⤓ »** — ou en API
+via `?format=pdf`. Le dossier ZIP d'une procédure contient aussi `report.pdf`.
+
+Le rendu essaie, dans l'ordre : **WeasyPrint** → **chromium/Chrome** (`--headless`) →
+**wkhtmltopdf**. Sans aucun moteur, la console bascule sur l'impression du navigateur
+(« Rapport ↗ » → *Imprimer → Enregistrer en PDF*, même thème d'impression).
+
+**Docker (recommandé)** — l'image embarque déjà WeasyPrint : rien à installer.
+```bash
+cd ~/SYNDRAKON && ./scripts/update.sh   # reconstruit l'image → PDF prêt dans le conteneur
+```
+
+**Sans Docker (bare-metal)** — un moteur doit être présent sur l'hôte :
+```bash
+pip install -e ./core[pdf]              # WeasyPrint (recommandé), OU :
+sudo apt install -y chromium            # moteur headless (Kali/Debian)
+cd ~/SYNDRAKON && ./scripts/update.sh   # affiche « ✓ moteur PDF prêt » si détecté
+```
+> `wkhtmltopdf` a été retiré de Debian/Kali récents — préférez WeasyPrint ou chromium.
+> `install.sh`/`update.sh` provisionnent automatiquement un moteur quand c'est possible.
+
+---
+
 ## ⌨ Référence CLI
 
 | Commande | Rôle |
@@ -184,6 +211,8 @@ Base : `http://127.0.0.1:8900`. RBAC appliqué quand `config/users.yaml` existe 
 | `GET /api/branding` · `/branding.css` | white-label (exempt d'auth) |
 | `GET /api/engagements` · `/{id}/findings` · `/{id}/graph` | engagements & résultats |
 | `GET /api/engagements/{id}/report?format=…` | rapport (md/json/sarif/html) |
+| `POST /api/labs/{n}/report?format=pdf` · `/case` | rapport de procédure (html/**pdf**) · dossier ZIP (avec `report.pdf`) |
+| `POST /api/malware/report?format=pdf` · `/workflow/report?format=pdf` | rapport BTL2 · dossier SOC (html/**pdf**) |
 | `POST /api/engagements/{id}/scan` · `GET /{id}/vulnmgmt` | scan → backlog priorisé |
 | `GET /api/graph` · `/api/tools` · `/api/scanners` · `/api/defense` | graphe · outils · scanners · défense |
 | `POST /api/hunting/beacons` · `/api/siem/search` · `/api/malware/analyze` | BTL : hunting · SIEM · malware |
