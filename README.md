@@ -6,7 +6,7 @@
 <i>Plateforme agentique unifiée de pentest autonome — auto-hébergée, modèle local d'abord.</i></p>
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/status-v0.37.0%20·%20alpha-8B5CF6">
+  <img alt="status" src="https://img.shields.io/badge/status-v0.38.0%20·%20alpha-8B5CF6">
   <img alt="license" src="https://img.shields.io/badge/core-Apache--2.0-22D3EE">
   <img alt="models" src="https://img.shields.io/badge/models-Ollama%20·%20vLLM-EC4899">
   <img alt="self-hosted" src="https://img.shields.io/badge/self--hosted-100%25-35D8A6">

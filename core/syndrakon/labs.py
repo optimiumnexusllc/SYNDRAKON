@@ -336,3 +336,165 @@ def run_lab(n: int, params: dict | None = None, root: str | None = None) -> dict
 
     out["note"] = "Type de lab non exécutable automatiquement."
     return out
+
+
+# --------------------------------------------------------------------------- #
+#  Workflow SOC + dossier + rapport, pour CHAQUE lab                           #
+# --------------------------------------------------------------------------- #
+_SEV_ORDER = ["INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL"]
+
+
+def _resolve_input(lab: dict, params: dict, root: str | None = None):
+    """(data, nom, erreur) — upload base64 prioritaire, sinon chemin ~/samples."""
+    import base64
+    up = params.get("upload_b64")
+    sample = (params.get("sample") or lab.get("sample") or "").strip()
+    if up:
+        try:
+            return base64.b64decode(up), (params.get("upload_name") or sample or "fichier"), None
+        except Exception:
+            return None, "", "Fichier téléversé invalide (base64)."
+    if not sample:
+        return None, "", "Aucun échantillon : téléversez un fichier."
+    path = samples_root(root) / sample
+    if not path.exists():
+        return None, sample, f"Échantillon introuvable : {sample}."
+    return path.read_bytes(), sample, None
+
+
+def _result_severity(res: dict) -> str:
+    if res.get("kind") == "malware":
+        return str(res.get("severity", "INFO"))
+    f = res.get("findings")
+    if f:
+        return max((x.get("severity", "INFO") for x in f),
+                   key=lambda s: _SEV_ORDER.index(s) if s in _SEV_ORDER else 0)
+    if res.get("kind") == "beacons":
+        return "HIGH" if any(b.get("is_beacon") for b in res.get("rows", [])) else "LOW"
+    return "INFO"
+
+
+def _result_summary(res: dict) -> str:
+    k = res.get("kind")
+    if res.get("error"):
+        return res["error"]
+    if k == "malware":
+        sc = res.get("scoring") or {}
+        return (f"Verdict {res.get('severity')} — {sc.get('rationale', '')}")[:220]
+    if k == "defense":
+        f = res.get("findings")
+        return (f"{len(f)} détection(s)." if f is not None else res.get("note", ""))
+    if k == "beacons":
+        r = res.get("rows", [])
+        return f"{sum(1 for b in r if b.get('is_beacon'))} balise(s) sur {len(r)} flux."
+    if k == "siem":
+        return f"{(res.get('siem') or {}).get('count', 0)} événement(s)."
+    if k == "scan":
+        return res.get("note", "")
+    return ""
+
+
+def _generic_workflow(lab: dict, res: dict, name: str, data: bytes | None = None) -> dict:
+    """Workflow SOC générique (même forme que le workflow malware) pour tout lab."""
+    import hashlib
+    import uuid
+    from datetime import UTC, datetime
+    now = datetime.now(UTC)
+    sev = _result_severity(res)
+    summary = _result_summary(res)
+    findings = res.get("findings") or []
+    coc = {"submission_id": f"SDK-{uuid.uuid4().hex[:12]}",
+           "received_at": now.strftime("%Y-%m-%d %H:%M:%S UTC"),
+           "filename": name or "", "size": len(data) if data else 0}
+    if data:
+        coc["sha256"] = hashlib.sha256(data).hexdigest()
+
+    def ph(p, s, sm):
+        return {"phase": p, "status": s, "summary": sm}
+
+    phases = [
+        ph("1 · Intake & chaîne de possession", "done", f"Entrée : {name or '—'}"),
+        ph("2 · Exécution du test", "done", f"Module « {lab['module']} » exécuté."),
+        ph("3 · Analyse des résultats", "done", summary),
+        ph("4 · Cartographie ATT&CK", "done", lab.get("attack", "")),
+        ph("5 · Détection & réponse", "done", "Recommandations de réponse générées."),
+        ph("6 · Rapport & capitalisation", "done", "Dossier et rapport disponibles."),
+    ]
+    response = [
+        {"phase": "Préparation", "action": "Confirmer le périmètre et les sources de télémétrie."},
+        {"phase": "Identification", "action": summary or "Qualifier les éléments remontés."},
+        {"phase": "Confinement", "action": "Isoler l'hôte / le compte concerné si confirmé."},
+        {"phase": "Éradication", "action": "Supprimer persistance et artefacts identifiés."},
+        {"phase": "Récupération", "action": "Restaurer le service et renforcer la surveillance."},
+        {"phase": "Leçons", "action": "Convertir les indicateurs en détections durables (Sigma/YARA)."},
+    ]
+    return {
+        "chain_of_custody": coc,
+        "verdict": {"severity": sev, "score": None, "confidence": "", "rationale": summary},
+        "classification": {"family": lab["module"], "type": lab["domain"]},
+        "phases": phases, "response": response,
+        "detections": {"yara": "", "sigma": ""},
+        "indicators": [{"name": f.get("title", ""), "attack": f.get("technique", ""),
+                        "evidence": f.get("detail", ""), "explanation": ""} for f in findings],
+        "attack": [lab.get("attack", "")],
+    }
+
+
+def lab_workflow(n: int, params: dict | None = None, root: str | None = None) -> dict:
+    """Workflow SOC complet d'un lab (malware : workflow riche ; autres : générique)."""
+    params = params or {}
+    lab = get(n)
+    if not lab:
+        return {"error": "lab introuvable"}
+    if lab["kind"] == "scan":
+        return _generic_workflow(lab, run_lab(n, params, root), lab.get("module", ""))
+    data, name, err = _resolve_input(lab, params, root)
+    if err:
+        return {"error": err, "n": n}
+    if lab["kind"] == "malware":
+        from .defense.malware.workflow import build_workflow
+        return build_workflow(data, filename=name)
+    return _generic_workflow(lab, run_lab(n, params, root), name, data)
+
+
+def build_lab_case(n: int, params: dict | None = None, root: str | None = None):
+    """Construit le dossier (ZIP) d'un lab : rapport, run, workflow, détections, manifeste."""
+    import io
+    import json as _json
+    import zipfile
+    from datetime import UTC, datetime
+
+    from . import reporting_docs
+    params = params or {}
+    lab = get(n)
+    if not lab:
+        raise ValueError("lab introuvable")
+    res = run_lab(n, params, root)
+    wf = lab_workflow(n, params, root)
+    if isinstance(wf, dict) and wf.get("error"):
+        wf = None
+    report = reporting_docs.lab_report_html(lab, res, wf)
+    ts = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("report.html", report)
+        z.writestr("run.json", _json.dumps(res, default=str, ensure_ascii=False, indent=2))
+        if wf:
+            z.writestr("workflow.json", _json.dumps(wf, default=str, ensure_ascii=False, indent=2))
+            det = wf.get("detections") or {}
+            if det.get("yara"):
+                z.writestr("rule.yar", det["yara"])
+            if det.get("sigma"):
+                z.writestr("rule.sigma.yml", det["sigma"])
+            stix = (wf.get("iocs") or {}).get("stix")
+            if stix:
+                z.writestr("iocs.stix.json", _json.dumps(stix, ensure_ascii=False, indent=2))
+        man = ["SYNDRAKON — Dossier de lab BTL2",
+               f"Lab {n:02d} — {lab['title']}",
+               f"Domaine : {lab['domain']} / {lab['module']}",
+               f"ATT&CK  : {lab['attack']}",
+               f"Entrée  : {res.get('input', '—')}",
+               f"Verdict : {_result_severity(res)}",
+               f"Généré  : {ts} UTC"]
+        z.writestr("MANIFEST.txt", "\n".join(man) + "\n")
+    return f"syndrakon-lab{n:02d}-{ts}.zip", buf.getvalue()

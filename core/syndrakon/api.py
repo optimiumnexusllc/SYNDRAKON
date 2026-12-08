@@ -342,6 +342,37 @@ def labs_run_params(n: int, req: LabRunReq) -> dict:
     return run_lab(n, params=req.params)
 
 
+@app.post("/api/labs/{n}/workflow")
+def labs_workflow(n: int, req: LabRunReq) -> dict:
+    """Workflow SOC complet du lab n (malware : riche ; autres : générique)."""
+    from .labs import lab_workflow
+    return lab_workflow(n, params=req.params)
+
+
+@app.post("/api/labs/{n}/report")
+def labs_report(n: int, req: LabRunReq) -> Response:
+    """Rapport HTML du lab n (contexte + exécution + workflow)."""
+    from . import reporting_docs
+    from .labs import get, lab_workflow, run_lab
+    lab = get(n)
+    if not lab:
+        raise HTTPException(404, "lab introuvable")
+    res = run_lab(n, params=req.params)
+    wf = lab_workflow(n, params=req.params)
+    if isinstance(wf, dict) and wf.get("error"):
+        wf = None
+    return Response(reporting_docs.lab_report_html(lab, res, wf), media_type="text/html")
+
+
+@app.post("/api/labs/{n}/case")
+def labs_case(n: int, req: LabRunReq) -> Response:
+    """Dossier de lab (ZIP) : rapport, run, workflow, détections, manifeste."""
+    from .labs import build_lab_case
+    name, data = build_lab_case(n, params=req.params)
+    return Response(data, media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
 @app.post("/api/malware/workflow")
 def malware_workflow(req: MalwareReq) -> dict:
     """Workflow SOC complet (JSON) depuis un fichier base64."""

@@ -187,7 +187,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.37.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
+    <div class="foot"><b id="brandVer">v0.38.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
   </aside>
 
   <div class="main">
@@ -489,8 +489,33 @@ async function runLab(n){const l=LABS_BY_N[n];const outEl=$('#labout-'+n);
     else if(el.value!=='')params[p.name]=el.value;}
   const r=await api(`/api/labs/${n}/run`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({params})});
   if(!r){outEl.innerHTML='<p class="err" style="font-size:12px">Échec.</p>';return;}
-  outEl.innerHTML=renderLabResult(r);}
+  _LAB_LAST[n]=params;
+  outEl.innerHTML=renderLabResult(r)+((r&&!r.error)?labActions(n):'');}
 function _fileB64(f){return new Promise(res=>{const rd=new FileReader();rd.onload=()=>res(rd.result.split(',')[1]);rd.readAsDataURL(f);});}
+let _LAB_LAST={};
+function labActions(n){return `<div class="wrap" style="margin-top:10px;gap:6px">
+  <button class="btn" style="padding:5px 12px;font-size:11px" onclick="labWorkflow(${n})">Workflow SOC ▸</button>
+  <button class="btn" style="padding:5px 12px;font-size:11px" onclick="labReport(${n})">Rapport ↗</button>
+  <button class="btn pri" style="padding:5px 12px;font-size:11px" onclick="labCase(${n})">Dossier (ZIP) ⤓</button>
+  </div><div id="labwf-${n}"></div>`;}
+async function labWorkflow(n){const el=$('#labwf-'+n);el.innerHTML='<p class="muted" style="font-size:12px">Workflow SOC…</p>';
+  const wf=await api(`/api/labs/${n}/workflow`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({params:_LAB_LAST[n]||{}})});
+  if(!wf||wf.error){el.innerHTML='<p class="err" style="font-size:12px">'+((wf&&wf.error)||'Échec.')+'</p>';return;}
+  el.innerHTML=renderWfInline(wf);}
+async function labReport(n){await _openHtml(`/api/labs/${n}/report`,{method:'POST',body:JSON.stringify({params:_LAB_LAST[n]||{}})});}
+async function labCase(n){const tk=sdkToken();
+  const r=await fetch(`/api/labs/${n}/case`,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},tk?{'Authorization':'Bearer '+tk}:{}),body:JSON.stringify({params:_LAB_LAST[n]||{}})});
+  if(!r.ok){alert('Dossier indisponible ('+r.status+').');return;}
+  const blob=await r.blob();const cd=r.headers.get('Content-Disposition')||'';const m=cd.match(/filename="?([^"]+)"?/);
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=m?m[1]:('lab'+n+'.zip');a.click();URL.revokeObjectURL(url);}
+function renderWfInline(wf){const ph=(wf.phases||[]).map(p=>`<tr><td style="font-size:11px">${p.phase}</td><td><span class="sev ${p.status==='done'?'low':'medium'}">${p.status}</span></td><td class="muted" style="font-size:10px">${p.summary||''}</td></tr>`).join('');
+  const rp=(wf.response||[]).map(s=>`<tr><td><b>${s.phase}</b></td><td style="font-size:11px">${s.action}</td></tr>`).join('');
+  const v=wf.verdict||{},cl=wf.classification||{};
+  return `<div class="hd" style="margin-top:10px"><h3>Workflow SOC</h3><span class="tag">${v.severity||''} · ${cl.family||''}</span></div>
+    <table><tbody>${ph}</tbody></table>
+    <div class="muted" style="font-size:10px;text-transform:uppercase;letter-spacing:1px;margin-top:8px">Réponse PICERL</div>
+    <table><tbody>${rp}</tbody></table>
+    ${wf.detections&&wf.detections.yara?`<div class="muted" style="font-size:10px;margin-top:8px">Règle YARA générée</div><pre class="code" style="font-size:10px">${(wf.detections.yara||'').replace(/</g,'&lt;')}</pre>`:''}`;}
 function renderLabResult(r){
   const head=r.input?`<div class="muted mono" style="font-size:10px;margin-bottom:4px">entrée : ${(r.input||'').replace(/</g,'&lt;')}</div>`:'';
   if(r.error)return `<p class="err" style="font-size:12px">${r.error}</p><p class="mono muted" style="font-size:10px">${(r.command||'').replace(/</g,'&lt;')}</p>`;

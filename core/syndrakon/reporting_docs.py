@@ -535,3 +535,111 @@ def render_doc(kind: str, graph: AttackSurfaceGraph, scope: Scope, *, brand=None
         return engagement_report(graph, scope, brand=brand)
     from .reporting import render
     return render(graph, scope, fmt)
+
+
+# --------------------------------------------------------------------------- #
+#  Rapport générique de lab BTL2 (contexte + exécution + workflow)            #
+# --------------------------------------------------------------------------- #
+def _lab_results_html(kind: str, res: dict) -> str:
+    if res.get("error"):
+        return f"<div class=box><b>Erreur :</b> {_esc(res['error'])}</div>"
+    if kind == "malware":
+        sc = res.get("scoring") or {}
+        inds = sc.get("indicators") or []
+        sev = str(res.get("severity", "INFO"))
+        rows = "".join(
+            f"<tr><td><b>{_esc(i.get('name', ''))}</b></td>"
+            f"<td class=mono>{_esc(i.get('evidence', ''))}</td>"
+            f"<td class=mono>{_esc(i.get('attack', '—'))}</td>"
+            f"<td>{_esc(i.get('explanation', ''))}</td></tr>" for i in inds)
+        tbl = (f"<table><thead><tr><th>Indicateur</th><th>Preuve</th><th>ATT&CK</th>"
+               f"<th>Explication</th></tr></thead><tbody>{rows}</tbody></table>"
+               if inds else "<p class=muted>Aucun indicateur (échantillon inerte/bénin).</p>")
+        return (f"<div class=verdict>Verdict : <span class='sev {sev.lower()}'>{sev}</span> "
+                f"<span class=muted>type {_esc(res.get('type', ''))} · "
+                f"score {sc.get('score', 0)} · {_esc(sc.get('confidence', ''))}</span></div>"
+                f"<p class=muted>{_esc(sc.get('rationale', ''))}</p>{tbl}")
+    if kind == "defense":
+        f = res.get("findings")
+        if f is None:
+            return f"<p class=muted>{_esc(res.get('note', ''))}</p>"
+        if not f:
+            return "<p class=muted>Aucune détection sur cette entrée.</p>"
+        rows = "".join(
+            f"<tr><td><b>{_esc(x['title'])}</b></td>"
+            f"<td><span class='sev {str(x['severity']).lower()}'>{_esc(x['severity'])}</span></td>"
+            f"<td class=mono>{_esc(x.get('technique', '—'))}</td>"
+            f"<td class=mono>{_esc(x.get('detail', ''))}</td></tr>" for x in f)
+        return (f"<table><thead><tr><th>Détection</th><th>Sévérité</th><th>ATT&CK</th>"
+                f"<th>Détail</th></tr></thead><tbody>{rows}</tbody></table>")
+    if kind == "beacons":
+        rows = res.get("rows") or []
+        tr = "".join(
+            f"<tr><td class=mono>{_esc(b['src'])}</td><td class=mono>{_esc(b['dst'])}</td>"
+            f"<td>{b['interval_s']}s</td><td>{b['jitter']}</td><td>{b['score']}</td></tr>" for b in rows)
+        nb = sum(1 for b in rows if b.get("is_beacon"))
+        return (f"<p>{nb} balise(s) détectée(s) sur {len(rows)} flux.</p>"
+                f"<table><thead><tr><th>Source</th><th>Destination</th><th>Intervalle</th>"
+                f"<th>Jitter</th><th>Score</th></tr></thead><tbody>{tr}</tbody></table>")
+    if kind == "siem":
+        s = res.get("siem") or {}
+        evs = s.get("events") or []
+        tr = "".join(
+            "<tr><td class=mono>{}</td><td class=mono>{}</td></tr>".format(
+                _esc(e.get("source", "")),
+                _esc(" · ".join(f"{k}={v}" for k, v in e.items() if k != "source")))
+            for e in evs)
+        return (f"<p>{s.get('count', 0)} événement(s) correspondant(s).</p>"
+                f"<table><thead><tr><th>Source</th><th>Champs</th></tr></thead>"
+                f"<tbody>{tr}</tbody></table>")
+    if kind == "scan":
+        return (f"<div class=box><p>{_esc(res.get('note', ''))}</p>"
+                f"<pre>{_esc(res.get('command', ''))}</pre></div>")
+    return f"<pre>{_esc(str(res)[:600])}</pre>"
+
+
+def _lab_workflow_html(wf: dict | None) -> str:
+    if not wf or wf.get("error"):
+        return ""
+    ph = "".join(
+        f"<tr><td>{_esc(p['phase'])}</td>"
+        f"<td><span class='sev {'low' if p.get('status') == 'done' else 'medium'}'>"
+        f"{_esc(p.get('status', ''))}</span></td>"
+        f"<td class=muted>{_esc(p.get('summary', ''))}</td></tr>" for p in wf.get("phases", []))
+    rp = "".join(
+        f"<tr><td><b>{_esc(s['phase'])}</b></td><td>{_esc(s['action'])}</td></tr>"
+        for s in wf.get("response", []))
+    det = wf.get("detections", {}) or {}
+    extra = ""
+    if det.get("yara"):
+        extra += f"<h3>Règle YARA générée</h3><pre>{_esc(det['yara'])}</pre>"
+    if det.get("sigma"):
+        extra += f"<h3>Règle Sigma</h3><pre>{_esc(det['sigma'])}</pre>"
+    v = wf.get("verdict", {}) or {}
+    cl = wf.get("classification", {}) or {}
+    head = (f"<div class=verdict>Verdict workflow : "
+            f"<span class='sev {str(v.get('severity', 'INFO')).lower()}'>"
+            f"{_esc(str(v.get('severity', '')))}</span> "
+            f"<span class=muted>{_esc(cl.get('family', ''))}</span></div>") if v else ""
+    return (f"<h2>Workflow SOC</h2>{head}"
+            f"<h3>Phases</h3><table><thead><tr><th>Phase</th><th>Statut</th>"
+            f"<th>Résumé</th></tr></thead><tbody>{ph}</tbody></table>"
+            f"<h3>Réponse (PICERL)</h3><table><tbody>{rp}</tbody></table>{extra}")
+
+
+def lab_report_html(lab: dict, res: dict, wf: dict | None = None, *, brand=None) -> str:
+    """Rapport HTML d'un lab BTL2 : contexte + résultats d'exécution + workflow SOC."""
+    n = lab["n"]
+    ctx = (f"<h2>Contexte du lab</h2><div class=kv>"
+           f"<div>Domaine</div><div>{_esc(lab.get('domain', ''))}</div>"
+           f"<div>Module</div><div>{_esc(lab.get('module', ''))}</div>"
+           f"<div>ATT&CK</div><div class=mono>{_esc(lab.get('attack', ''))}</div>"
+           f"<div>Objectif</div><div>{_esc(lab.get('objective', ''))}</div>"
+           f"<div>Compétence</div><div>{_esc(lab.get('learn', ''))}</div>"
+           f"<div>Entrée</div><div class=mono>{_esc(res.get('input', '—'))}</div>"
+           f"<div>Commande</div><div class=mono>{_esc(lab.get('command', ''))}</div></div>")
+    body = (ctx + "<h2>Résultats d'exécution</h2>"
+            + _lab_results_html(lab.get("kind", ""), res) + _lab_workflow_html(wf))
+    return _shell(title=f"Lab {n:02d} — {lab.get('title', '')}",
+                  subtitle=f"Lab {n:02d} · {lab.get('domain', '')} · {lab.get('module', '')}",
+                  kind_label="Rapport de lab BTL2", body=body, brand=brand)
