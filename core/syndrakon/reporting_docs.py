@@ -360,6 +360,7 @@ def malware_workflow_report(wf: dict, *, brand=None, fmt: str = "html") -> str:
   </div></section>
  <section><h2>Workflow d'analyse (phases)</h2>
   <table><thead><tr><th>Phase</th><th>Statut</th><th>Résumé</th></tr></thead><tbody>{phases}</tbody></table></section>
+ {_dynamic_section_html(wf.get('dynamic'))}
  <section><h2>Indicateurs &amp; preuves</h2>
   <table><thead><tr><th>Indicateur</th><th>Preuve</th><th>ATT&CK</th><th>Explication · lab</th></tr></thead>
    <tbody>{irows or '<tr><td colspan=4 class=muted>Aucun — échantillon inerte.</td></tr>'}</tbody></table>
@@ -638,8 +639,45 @@ def lab_report_html(lab: dict, res: dict, wf: dict | None = None, *, brand=None)
            f"<div>Compétence</div><div>{_esc(lab.get('learn', ''))}</div>"
            f"<div>Entrée</div><div class=mono>{_esc(res.get('input', '—'))}</div>"
            f"<div>Commande</div><div class=mono>{_esc(lab.get('command', ''))}</div></div>")
+    dyn = res.get("dynamic") or (wf or {}).get("dynamic")
     body = (ctx + "<h2>Résultats d'exécution</h2>"
-            + _lab_results_html(lab.get("kind", ""), res) + _lab_workflow_html(wf))
+            + _lab_results_html(lab.get("kind", ""), res)
+            + _dynamic_section_html(dyn) + _lab_workflow_html(wf))
     return _shell(title=f"Lab {n:02d} — {lab.get('title', '')}",
                   subtitle=f"Lab {n:02d} · {lab.get('domain', '')} · {lab.get('module', '')}",
                   kind_label="Rapport de lab BTL2", body=body, brand=brand)
+
+
+def _dynamic_section_html(dyn: dict | None) -> str:
+    """Section « Comportement dynamique (sandbox) » pour les rapports."""
+    if not dyn or not dyn.get("available"):
+        return ""
+    net = dyn.get("network", {}) or {}
+    procs = "".join(
+        f"<tr><td class=mono>{_esc(str(p.get('pid', '')))}</td><td>{_esc(p.get('name', ''))}</td>"
+        f"<td class=mono style=font-size:11px>{_esc(p.get('command', ''))}</td>"
+        f"<td class=mono>{_esc(str(p.get('parent', '')))}</td></tr>" for p in dyn.get("processes", []))
+    netrows = ""
+    for v in net.get("hosts", []):
+        netrows += f"<tr><td>IP</td><td class=mono>{_esc(str(v))}</td></tr>"
+    for v in net.get("dns", []):
+        netrows += f"<tr><td>Domaine</td><td class=mono>{_esc(str(v))}</td></tr>"
+    for h in net.get("http", []):
+        netrows += f"<tr><td>HTTP</td><td class=mono>{_esc(h.get('uri', '') if isinstance(h, dict) else str(h))}</td></tr>"
+    sigs = "".join(
+        f"<tr><td><b>{_esc(s.get('name', ''))}</b></td>"
+        f"<td><span class='sev {str(s.get('severity', 'INFO')).lower()}'>{_esc(s.get('severity', ''))}</span></td>"
+        f"<td class=mono>{_esc(', '.join(s.get('attack', [])) or '—')}</td></tr>" for s in dyn.get("signatures", []))
+    beh = "".join(f"<span class=chip>{_esc(b)}</span>" for b in dyn.get("behaviors", []))
+    return f"""<section><h2>Comportement dynamique (sandbox)</h2>
+  <p class=muted style=font-size:12px>Détonation ingérée depuis « {_esc(dyn.get('sandbox', 'sandbox'))} »
+   · {dyn.get('duration_s', 0)} s · comportements : {beh or '<span class=muted>—</span>'}</p>
+  <h3>Processus</h3>
+  <table><thead><tr><th>PID</th><th>Processus</th><th>Ligne de commande</th><th>Parent</th></tr></thead>
+   <tbody>{procs or '<tr><td colspan=4 class=muted>Aucun processus.</td></tr>'}</tbody></table>
+  <h3>Réseau observé</h3>
+  <table><thead><tr><th>Type</th><th>Valeur</th></tr></thead>
+   <tbody>{netrows or '<tr><td colspan=2 class=muted>Aucun trafic.</td></tr>'}</tbody></table>
+  <h3>Signatures sandbox</h3>
+  <table><thead><tr><th>Signature</th><th>Sévérité</th><th>ATT&CK</th></tr></thead>
+   <tbody>{sigs or '<tr><td colspan=3 class=muted>Aucune signature.</td></tr>'}</tbody></table></section>"""

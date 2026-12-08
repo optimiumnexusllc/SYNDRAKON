@@ -139,15 +139,17 @@ def _doctor_tools() -> int:
     return 0
 
 
-def cmd_analyze(path: str, out: str | None = None) -> int:
+def cmd_analyze(path: str, out: str | None = None, dynamic: str | None = None) -> int:
     """Workflow SOC complet : écrit un dossier d'analyse (rapport + IOC + règles)."""
+    import json as _json
+
     from . import reporting_docs
     from .defense.malware.workflow import build_workflow
     data = Path(path).read_bytes()
-    wf = build_workflow(data, filename=Path(path).name)
+    dyn = _json.loads(Path(dynamic).read_text()) if dynamic else None
+    wf = build_workflow(data, filename=Path(path).name, dynamic=dyn)
     d = Path(out) if out else Path(f"cases/{wf['chain_of_custody']['submission_id']}")
     d.mkdir(parents=True, exist_ok=True)
-    import json as _json
     (d / "report.html").write_text(reporting_docs.malware_workflow_report(wf), encoding="utf-8")
     (d / "analysis.json").write_text(
         _json.dumps(wf, default=str, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -259,10 +261,14 @@ def cmd_scan(scanner: str, target: str) -> int:
     return 0
 
 
-def cmd_malware(path: str, report: str | None = None, out: str | None = None) -> int:
+def cmd_malware(path: str, report: str | None = None, out: str | None = None,
+                dynamic: str | None = None) -> int:
+    import json as _json
+
     from .defense.malware import analyze
     data = Path(path).read_bytes()
-    res = analyze(data)
+    dyn = _json.loads(Path(dynamic).read_text()) if dynamic else None
+    res = analyze(data, dynamic=dyn)
     t = res["triage"]
     if report:
         from . import reporting_docs
@@ -437,10 +443,12 @@ def main(argv: list[str] | None = None) -> int:
     pm = sub.add_parser("malware")
     pm.add_argument("file")
     pm.add_argument("--report", choices=["html", "md"], help="écrit un rapport d'analyse BTL2")
+    pm.add_argument("--dynamic", help="rapport de sandbox JSON (Cuckoo/CAPE) — analyse dynamique")
     pm.add_argument("-o", "--out", help="chemin du rapport")
     pa = sub.add_parser("analyze")
     pa.add_argument("file")
     pa.add_argument("-o", "--out", help="dossier SOC de sortie")
+    pa.add_argument("--dynamic", help="rapport de sandbox JSON (Cuckoo/CAPE) — analyse dynamique")
     from .defense.scanners import SCANNERS as _SC
     psc = sub.add_parser("scan")
     psc.add_argument("scanner", choices=list(_SC))
@@ -473,10 +481,10 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_defense()
     if args.cmd == "malware":
         _hdr()
-        return cmd_malware(args.file, args.report, args.out)
+        return cmd_malware(args.file, args.report, args.out, args.dynamic)
     if args.cmd == "analyze":
         _hdr()
-        return cmd_analyze(args.file, args.out)
+        return cmd_analyze(args.file, args.out, args.dynamic)
     if args.cmd in ("labs", "lab"):
         return cmd_labs(getattr(args, "n", None))
     if args.cmd == "scan":

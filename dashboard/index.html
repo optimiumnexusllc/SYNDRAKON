@@ -187,7 +187,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.38.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
+    <div class="foot"><b id="brandVer">v0.39.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
   </aside>
 
   <div class="main">
@@ -484,7 +484,7 @@ async function runLab(n){const l=LABS_BY_N[n];const outEl=$('#labout-'+n);
   outEl.innerHTML='<p class="muted" style="font-size:12px">Exécution du test…</p>';
   const params={};
   for(const p of (l.params||[])){const el=$(`#lp-${n}-${p.name}`);if(!el)continue;
-    if(p.type==='file'){const f=el.files&&el.files[0];if(f){params.upload_b64=await _fileB64(f);params.upload_name=f.name;}}
+    if(p.type==='file'){const f=el.files&&el.files[0];if(f){params[p.name+'_b64']=await _fileB64(f);params[p.name+'_name']=f.name;}}
     else if(p.type==='number'){if(el.value!=='')params[p.name]=Number(el.value);}
     else if(el.value!=='')params[p.name]=el.value;}
   const r=await api(`/api/labs/${n}/run`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({params})});
@@ -593,41 +593,54 @@ renderScanners([{name:'nmap',available:true},{name:'openvas',available:false},{n
 
 /* ---- malware: real upload when served, demo otherwise ---- */
 function pickMalware(){if(SERVED)$('#mwfile').click();else demoMalware();}
-let _lastMw=null;
+let _lastMw=null,_lastDyn=null;
 async function _openHtml(path,opts){const tk=sdkToken();opts=opts||{};
   opts.headers=Object.assign({'Content-Type':'application/json'},opts.headers||{},tk?{'Authorization':'Bearer '+tk}:{});
   const r=await fetch(path,opts);if(!r.ok){alert('Génération impossible ('+r.status+').');return;}
   const html=await r.text();const url=URL.createObjectURL(new Blob([html],{type:'text/html'}));window.open(url,'_blank');}
 async function mwReport(){if(!SERVED){alert('Disponible avec la console servie (syndrakon serve).');return;}
   if(!_lastMw){alert('Analysez d\'abord un fichier.');return;}
-  await _openHtml('/api/malware/report',{method:'POST',body:JSON.stringify({data_b64:_lastMw.b64,filename:_lastMw.name})});}
+  await _openHtml('/api/malware/report',{method:'POST',body:JSON.stringify({data_b64:_lastMw.b64,filename:_lastMw.name,dynamic:_lastDyn})});}
 async function openReport(kind){if(!SERVED){alert('Disponible avec la console servie (syndrakon serve).');return;}
   const eng=CURRENT_ENG||'web-console';await _openHtml(`/api/engagements/${eng}/report?kind=${kind}&format=html`);}
 function uploadMalware(input){const f=input.files[0];if(!f)return;const rd=new FileReader();
-  rd.onload=async()=>{const b64=rd.result.split(',')[1];_lastMw={b64,name:f.name};$('#mwout').innerHTML='<p class="muted mt">Analyse en cours…</p>';
+  rd.onload=async()=>{const b64=rd.result.split(',')[1];_lastMw={b64,name:f.name};_lastDyn=null;$('#mwout').innerHTML='<p class="muted mt">Analyse en cours…</p>';
     const res=await api('/api/malware/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data_b64:b64})});
     if(!res){$('#mwout').innerHTML='<p class="err mt">Échec de l\'analyse.</p>';return;}
-    const t=res.triage;let extra='';
-    if(res.pe)extra=`<div class="statline"><span class="muted">.NET</span><b>${res.pe.is_dotnet?'oui':'non'}</b></div><div class="statline"><span class="muted">APIs suspectes</span><b>${(res.pe.suspicious_apis||[]).length}</b></div>`;
-    if(res.pdf)extra=`<div class="statline"><span class="muted">Suspect</span><b>${(res.pdf.suspicious||[]).join(', ')||'—'}</b></div>`;
-    if(res.office)extra=`<div class="statline"><span class="muted">Macros</span><b>${res.office.has_macros?'oui':'non'}</b></div>`;
-    $('#mwout').innerHTML=`<div class="mt"><div class="statline"><span class="muted">Fichier</span><b>${f.name}</b></div>
+    mwRender(res,f.name);};
+  rd.readAsDataURL(f);}
+function loadSandbox(input){const f=input.files[0];if(!f||!_lastMw)return;const rd=new FileReader();
+  rd.onload=async()=>{try{_lastDyn=JSON.parse(rd.result);}catch(e){alert('Rapport sandbox JSON invalide.');return;}
+    $('#mwout').innerHTML='<p class="muted mt">Ré-analyse avec la détonation (dynamique)…</p>';
+    const res=await api('/api/malware/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data_b64:_lastMw.b64,filename:_lastMw.name,dynamic:_lastDyn})});
+    if(!res){$('#mwout').innerHTML='<p class="err mt">Échec.</p>';return;}mwRender(res,_lastMw.name);};
+  rd.readAsText(f);}
+function mwRender(res,name){const t=res.triage;let extra='';
+  if(res.pe)extra=`<div class="statline"><span class="muted">.NET</span><b>${res.pe.is_dotnet?'oui':'non'}</b></div><div class="statline"><span class="muted">APIs suspectes</span><b>${(res.pe.suspicious_apis||[]).length}</b></div>`;
+  if(res.pdf)extra=`<div class="statline"><span class="muted">Suspect</span><b>${(res.pdf.suspicious||[]).join(', ')||'—'}</b></div>`;
+  if(res.office)extra=`<div class="statline"><span class="muted">Macros</span><b>${res.office.has_macros?'oui':'non'}</b></div>`;
+  const dyn=res.dynamic&&res.dynamic.available?res.dynamic:null;
+  $('#mwout').innerHTML=`<div class="mt"><div class="statline"><span class="muted">Fichier</span><b>${name}</b></div>
       <div class="statline"><span class="muted">Type</span><b>${res.type}</b></div>
       <div class="statline"><span class="muted">SHA256</span><span class="mono" style="font-size:11px">${t.sha256.slice(0,24)}…</span></div>
       <div class="statline"><span class="muted">Entropie</span><b>${t.entropy}</b></div>
       <div class="statline"><span class="muted">Sévérité</span><b class="sc">${t.severity}</b></div>${extra}
+      ${dyn?`<div class="statline"><span class="muted">Analyse dynamique</span><b class="sl">${(dyn.behaviors||[]).join(', ')||'ingérée'}</b></div>`:''}
       ${res.scoring?`<div class="statline"><span class="muted">Score / confiance</span><b>${res.scoring.score} · ${res.scoring.confidence}</b></div>`:''}
       ${res.scoring?`<p class="muted mt" style="font-size:12px">${res.scoring.rationale}</p>`:''}
       ${res.scoring&&res.scoring.indicators&&res.scoring.indicators.length?`<div class="muted mt" style="font-size:11px;text-transform:uppercase;letter-spacing:1px">Indicateurs &amp; preuves</div><table><thead><tr><th>Indicateur</th><th>Preuve</th><th>ATT&CK</th><th>Explication · lab</th></tr></thead><tbody>${res.scoring.indicators.map(i=>`<tr><td><b>${i.name}</b><div class="muted" style="font-size:10px">${i.category||''}</div></td><td class="mono" style="font-size:10px">${(i.evidence||'').replace(/</g,'&lt;')}</td><td class="mono">${i.attack||'—'}</td><td style="font-size:11px">${i.explanation||''}${i.lab?`<div class="muted" style="font-size:10px">↳ ${i.lab}</div>`:''}</td></tr>`).join('')}</tbody></table>`:''}
+      ${dyn?`<div class="muted mt" style="font-size:11px;text-transform:uppercase;letter-spacing:1px">Comportement dynamique (sandbox)</div><div class="wrap">${(dyn.behaviors||[]).map(b=>`<span class="chip">${b}</span>`).join('')||'<span class="muted">—</span>'}</div><table><thead><tr><th>Réseau observé</th></tr></thead><tbody>${[...(dyn.network.hosts||[]),...(dyn.network.dns||[]),...((dyn.network.http||[]).map(h=>h.uri||h))].map(v=>`<tr><td class="mono" style="font-size:10px">${(''+v).replace(/</g,'&lt;')}</td></tr>`).join('')||'<tr><td class="muted">aucun</td></tr>'}</tbody></table>`:''}
       <div class="wrap mt">${(t.capabilities||[]).map(c=>`<span class="chip">${c}</span>`).join('')}</div>
       ${res.attack&&res.attack.length?`<div class="wrap mt">${res.attack.map(a=>`<span class="chip">${a.id} · ${a.tactic}</span>`).join('')}</div>`:''}
       <div class="wrap mt"><button class="btn pri" onclick="mwReport()">Rapport BTL2 ↗</button>
       <button class="btn" onclick="mwWorkflow()">Workflow SOC complet</button>
-      <button class="btn" onclick="mwWorkflowReport()">Dossier SOC ↗</button></div>
-      <div id="wfout"></div></div>`;};
+      <button class="btn" onclick="mwWorkflowReport()">Dossier SOC ↗</button>
+      <button class="btn" onclick="document.getElementById('mwsand').click()">${dyn?'Sandbox ✓ (remplacer)':'+ Analyse dynamique (sandbox JSON)'}</button>
+      <input type="file" id="mwsand" accept="application/json,.json" style="display:none" onchange="loadSandbox(this)"></div>
+      <div id="wfout"></div></div>`;}
 async function mwWorkflow(){if(!SERVED){alert('Disponible avec la console servie.');return;}if(!_lastMw){alert('Analysez d\'abord un fichier (bouton « Analyser un fichier »).');return;}
   $('#wfout').innerHTML='<p class="muted mt" style="font-size:12px">Exécution du workflow SOC…</p>';
-  const wf=await api('/api/malware/workflow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data_b64:_lastMw.b64,filename:_lastMw.name})});
+  const wf=await api('/api/malware/workflow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data_b64:_lastMw.b64,filename:_lastMw.name,dynamic:_lastDyn})});
   if(!wf){$('#wfout').innerHTML='<p class="err">Échec.</p>';return;}
   const ph=wf.phases.map(p=>`<tr><td style="font-size:11px">${p.phase}</td><td><span class="sev ${p.status==='done'?'low':'medium'}">${p.status}</span></td><td class="muted" style="font-size:10px">${p.summary}</td></tr>`).join('');
   const pb=wf.response.map(s=>`<tr><td><b>${s.phase}</b></td><td style="font-size:11px">${s.action}</td></tr>`).join('');
@@ -639,8 +652,7 @@ async function mwWorkflow(){if(!SERVED){alert('Disponible avec la console servie
     <div class="muted" style="font-size:10px;text-transform:uppercase;letter-spacing:1px;margin-top:10px">Règle YARA générée</div>
     <pre class="code" style="font-size:10px">${(wf.detections.yara||'').replace(/</g,'&lt;')}</pre>`;}
 async function mwWorkflowReport(){if(!SERVED){alert('Disponible avec la console servie.');return;}if(!_lastMw){alert('Analysez d\'abord un fichier (bouton « Analyser un fichier »).');return;}
-  await _openHtml('/api/malware/workflow/report',{method:'POST',body:JSON.stringify({data_b64:_lastMw.b64,filename:_lastMw.name})});}
-  rd.readAsDataURL(f);}
+  await _openHtml('/api/malware/workflow/report',{method:'POST',body:JSON.stringify({data_b64:_lastMw.b64,filename:_lastMw.name,dynamic:_lastDyn})});}
 function demoMalware(){$('#mwout').innerHTML=`<div class="mt">
   <div class="statline"><span class="muted">Type</span><b>PE (exécutable Windows)</b></div>
   <div class="statline"><span class="muted">SHA256</span><span class="mono" style="font-size:11px">a1b2…c7ff</span></div>

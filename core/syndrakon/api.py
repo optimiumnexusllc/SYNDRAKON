@@ -302,6 +302,21 @@ def vulnmgmt(eid: str) -> list[dict]:
 class MalwareReq(BaseModel):
     data_b64: str
     filename: str | None = None
+    dynamic: dict | None = None        # rapport de sandbox inline (Cuckoo/CAPE ou SYNDRAKON)
+    sandbox_b64: str | None = None     # ou le même rapport, en JSON encodé base64
+
+
+def _dyn_from_req(req: "MalwareReq") -> dict | None:
+    """Résout le rapport de sandbox éventuel d'une requête (inline ou base64)."""
+    if getattr(req, "dynamic", None):
+        return req.dynamic
+    if getattr(req, "sandbox_b64", None):
+        import json as _json
+        try:
+            return _json.loads(base64.b64decode(req.sandbox_b64).decode("utf-8", "replace"))
+        except Exception:
+            raise HTTPException(400, "sandbox_b64 invalide (JSON attendu)")
+    return None
 
 
 @app.post("/api/malware/analyze")
@@ -310,10 +325,31 @@ def malware(req: MalwareReq) -> dict:
         data = base64.b64decode(req.data_b64)
     except Exception:
         raise HTTPException(400, "data_b64 invalide")
-    res = malware_analyze(data)
+    res = malware_analyze(data, dynamic=_dyn_from_req(req))
     t = res["triage"]
     t["severity"] = t["severity"].name if hasattr(t["severity"], "name") else t["severity"]
     return res
+
+
+@app.post("/api/malware/dynamic")
+def malware_dynamic(req: MalwareReq) -> dict:
+    """Ingestion d'un rapport de sandbox (Cuckoo/CAPE ou SYNDRAKON) → analyse dynamique normalisée."""
+    from .defense.malware.dynamic import analyze_dynamic
+    report = _dyn_from_req(req)
+    if report is None:
+        raise HTTPException(400, "Fournir 'dynamic' (JSON) ou 'sandbox_b64'.")
+    return analyze_dynamic(report)
+
+
+@app.post("/api/malware/detonate")
+def malware_detonate(req: MalwareReq) -> dict:
+    """Runner honnête : soumet à la sandbox configurée par l'opérateur (SYNDRAKON_SANDBOX_URL)."""
+    from .defense.malware.dynamic import detonate
+    try:
+        data = base64.b64decode(req.data_b64)
+    except Exception:
+        raise HTTPException(400, "data_b64 invalide")
+    return detonate(data, filename=req.filename or "sample")
 
 
 @app.get("/api/labs")
@@ -381,7 +417,7 @@ def malware_workflow(req: MalwareReq) -> dict:
     except Exception:
         raise HTTPException(400, "data_b64 invalide")
     from .defense.malware.workflow import build_workflow
-    return build_workflow(data, filename=req.filename or "échantillon")
+    return build_workflow(data, filename=req.filename or "échantillon", dynamic=_dyn_from_req(req))
 
 
 @app.post("/api/malware/workflow/report")
@@ -393,7 +429,7 @@ def malware_workflow_report(req: MalwareReq) -> Response:
         raise HTTPException(400, "data_b64 invalide")
     from . import reporting_docs
     from .defense.malware.workflow import build_workflow
-    wf = build_workflow(data, filename=req.filename or "échantillon")
+    wf = build_workflow(data, filename=req.filename or "échantillon", dynamic=_dyn_from_req(req))
     return Response(reporting_docs.malware_workflow_report(wf), media_type="text/html")
 
 
@@ -406,7 +442,8 @@ def malware_report(req: MalwareReq) -> Response:
         raise HTTPException(400, "data_b64 invalide")
     from . import reporting_docs
     html = reporting_docs.malware_analysis_report(
-        malware_analyze(data), fmt="html", filename=getattr(req, "filename", None) or "échantillon")
+        malware_analyze(data, dynamic=_dyn_from_req(req)), fmt="html",
+        filename=getattr(req, "filename", None) or "échantillon")
     return Response(html, media_type="text/html")
 
 

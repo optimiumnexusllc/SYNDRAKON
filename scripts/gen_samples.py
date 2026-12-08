@@ -2,6 +2,7 @@
 """Génère les échantillons BÉNINS synthétiques des labs BTL2 dans <dest>/labNN/.
 Aucun malware réel. Appelé par install-samples.sh."""
 import base64
+import json
 import os
 import struct
 import sys
@@ -106,6 +107,22 @@ for lab in ("lab32", "lab36"):
     w(f"{d}/{lab}/targets.txt", "10.10.20.0/24\n10.10.20.30\n")
 w(f"{d}/lab34/webtargets.txt", "http://10.10.20.30\n")
 w(f"{d}/lab35/webtargets.txt", "http://10.10.20.40\n")
+# rapport de sandbox bénin synthétique (analyse dynamique — schéma Cuckoo/CAPE)
+sandbox = {
+    "sandbox": "CAPE", "info": {"duration": 120},
+    "behavior": {"processes": [
+        {"pid": 4120, "process_name": "invoice.exe", "command_line": "invoice.exe", "ppid": 600},
+        {"pid": 4500, "process_name": "powershell.exe",
+         "command_line": "powershell -nop -w hidden -enc <b64>", "ppid": 4120}],
+        "summary": {"mutexes": ["Global\\btl2-lab"], "keys": ["HKCU\\...\\Run\\Updater"]}},
+    "network": {"hosts": ["10.10.20.9"], "dns": [{"request": "c2.lab.local"}],
+                "http": [{"host": "c2.lab.local", "uri": "http://c2.lab.local/stage2"}]},
+    "dropped": [{"name": "stage2.bin"}],
+    "signatures": [
+        {"name": "Injects code into a remote process", "severity": 3, "ttp": ["T1055"]},
+        {"name": "Beacons to C2 over HTTP", "severity": 3, "attack": ["T1071.001"]},
+        {"name": "Creates a Run key for persistence", "severity": 2, "ttp": ["T1547.001"]}]}
+w(f"{d}/sandbox/report.json", json.dumps(sandbox, indent=2))
 w(f"{d}/lab33/epss.csv", "cve,epss,percentile\nCVE-2021-44228,0.97552,0.99999\n")
 w(f"{d}/lab33/known_exploited_vulnerabilities.json",
   '{"title":"CISA KEV (échantillon)","count":1,"vulnerabilities":[{"cveID":"CVE-2017-0144"}]}\n')

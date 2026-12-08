@@ -97,6 +97,8 @@ def lab_params(lab: dict) -> list[dict]:
     if kind == "malware":
         p.append({"name": "module", "label": "Analyseur", "type": "select",
                   "default": "auto", "options": list(_MAL_MODULES)})
+        p.append({"name": "sandbox", "label": "Rapport sandbox (JSON, optionnel — analyse dynamique)",
+                  "type": "file"})
     elif kind == "beacons":
         p.append({"name": "min_conn", "label": "Connexions minimum (min_conn)",
                   "type": "number", "default": 4})
@@ -256,9 +258,11 @@ def run_lab(n: int, params: dict | None = None, root: str | None = None) -> dict
             analyze_powershell,
             analyze_shellcode,
         )
-        res = analyze(data)
+        res = analyze(data, dynamic=_dyn_from_params(params))
         out.update(type=res["type"], severity=_sev(res["triage"]["severity"]),
                    scoring=res.get("scoring"), attack=res.get("attack"))
+        if res.get("dynamic", {}).get("available"):
+            out["dynamic"] = res["dynamic"]
         module = (params.get("module") or "auto").lower()
         if module != "auto":
             fns = {"pe": analyze_pe, "pdf": analyze_pdf, "office": analyze_office,
@@ -362,6 +366,18 @@ def _resolve_input(lab: dict, params: dict, root: str | None = None):
     return path.read_bytes(), sample, None
 
 
+def _dyn_from_params(params: dict) -> dict | None:
+    """Résout un rapport de sandbox depuis les paramètres (sandbox_b64 ou dynamic inline)."""
+    import base64
+    sb = params.get("sandbox_b64")
+    if sb:
+        try:
+            return json.loads(base64.b64decode(sb).decode("utf-8", "replace"))
+        except Exception:
+            return None
+    return params.get("dynamic") or None
+
+
 def _result_severity(res: dict) -> str:
     if res.get("kind") == "malware":
         return str(res.get("severity", "INFO"))
@@ -453,7 +469,7 @@ def lab_workflow(n: int, params: dict | None = None, root: str | None = None) ->
         return {"error": err, "n": n}
     if lab["kind"] == "malware":
         from .defense.malware.workflow import build_workflow
-        return build_workflow(data, filename=name)
+        return build_workflow(data, filename=name, dynamic=_dyn_from_params(params))
     return _generic_workflow(lab, run_lab(n, params, root), name, data)
 
 
