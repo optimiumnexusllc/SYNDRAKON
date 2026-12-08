@@ -166,13 +166,26 @@ def malware_analysis_report(analysis: dict, *, brand=None, fmt: str = "html",
         atk = "".join(
             f"<tr><td class=mono>{_esc(a['id'])}</td><td>{_esc(a['name'])}</td><td>{_esc(a['tactic'])}</td></tr>"
             for a in sc.get("attack", []))
+        irows = "".join(
+            f"<tr><td><b>{_esc(i['name'])}</b><div class=muted style=font-size:11px>{_esc(i.get('category',''))}</div></td>"
+            f"<td class=mono style=font-size:11px>{_esc(i.get('evidence',''))}</td>"
+            f"<td class=mono>{_esc(i.get('attack') or '—')}</td>"
+            f"<td style=font-size:12px>{_esc(i.get('explanation',''))}"
+            + (f"<div class=muted style=font-size:11px;margin-top:3px>↳ {_esc(i['lab'])}</div>" if i.get('lab') else "")
+            + "</td></tr>"
+            for i in sc.get("indicators", []))
+        ind_section = f"""
+  <h3>Indicateurs &amp; preuves</h3>
+  <table><thead><tr><th>Indicateur</th><th>Preuve</th><th>ATT&CK</th><th>Explication · lab BTL2</th></tr></thead>
+   <tbody>{irows or '<tr><td colspan=4 class=muted>Aucun indicateur — échantillon inerte/bénin.</td></tr>'}</tbody></table>""" if sc.get("indicators") or True else ""
         risk_html = f"""
  <section><h2>Analyse du risque (verdict explicable)</h2>
   <div class=box><p>{_esc(sc.get('rationale',''))}</p>
    <div class=kv><div>Score</div><div><b>{sc.get('score',0)}</b> / seuils 5·15·45·80</div>
     <div>Confiance</div><div>{_esc(sc.get('confidence','—'))}</div></div></div>
+  {ind_section}
   <h3>Facteurs de score</h3>
-  <table><thead><tr><th>Facteur</th><th>Catégorie</th><th>Points</th><th>Preuve</th></tr></thead>
+  <table><thead><tr><th>Facteur</th><th>Catégorie</th><th>Points</th><th>Détail</th></tr></thead>
    <tbody>{frows or '<tr><td colspan=4 class=muted>Aucun facteur de risque — échantillon inerte.</td></tr>'}</tbody></table>
   <h3>Matrice MITRE ATT&CK</h3>
   <table><thead><tr><th>Technique</th><th>Nom</th><th>Tactique</th></tr></thead>

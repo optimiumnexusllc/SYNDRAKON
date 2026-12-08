@@ -148,7 +148,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
     <div class="loginErr" id="loginErr"></div>
     <div class="loginHint">Générez un jeton : <span class="mono">syndrakon token</span></div>
   </div>
-  <div class="loginFoot"><b id="loginVer">v0.29.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
+  <div class="loginFoot"><b id="loginVer">v0.30.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
 </div>
 
 <div class="app">
@@ -181,7 +181,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.29.0</b><br><span class="sl">●</span> modèle local connecté</div>
+    <div class="foot"><b id="brandVer">v0.30.0</b><br><span class="sl">●</span> modèle local connecté</div>
   </aside>
 
   <div class="main">
@@ -501,7 +501,7 @@ function uploadMalware(input){const f=input.files[0];if(!f)return;const rd=new F
       <div class="statline"><span class="muted">Sévérité</span><b class="sc">${t.severity}</b></div>${extra}
       ${res.scoring?`<div class="statline"><span class="muted">Score / confiance</span><b>${res.scoring.score} · ${res.scoring.confidence}</b></div>`:''}
       ${res.scoring?`<p class="muted mt" style="font-size:12px">${res.scoring.rationale}</p>`:''}
-      ${res.scoring&&res.scoring.factors.length?`<table class="mt"><thead><tr><th>Facteur</th><th>Cat.</th><th>Pts</th></tr></thead><tbody>${res.scoring.factors.slice().sort((a,b)=>b.points-a.points).map(f=>`<tr><td>${f.name}</td><td>${f.category}</td><td>+${f.points}</td></tr>`).join('')}</tbody></table>`:''}
+      ${res.scoring&&res.scoring.indicators&&res.scoring.indicators.length?`<div class="muted mt" style="font-size:11px;text-transform:uppercase;letter-spacing:1px">Indicateurs &amp; preuves</div><table><thead><tr><th>Indicateur</th><th>Preuve</th><th>ATT&CK</th><th>Explication · lab</th></tr></thead><tbody>${res.scoring.indicators.map(i=>`<tr><td><b>${i.name}</b><div class="muted" style="font-size:10px">${i.category||''}</div></td><td class="mono" style="font-size:10px">${(i.evidence||'').replace(/</g,'&lt;')}</td><td class="mono">${i.attack||'—'}</td><td style="font-size:11px">${i.explanation||''}${i.lab?`<div class="muted" style="font-size:10px">↳ ${i.lab}</div>`:''}</td></tr>`).join('')}</tbody></table>`:''}
       <div class="wrap mt">${(t.capabilities||[]).map(c=>`<span class="chip">${c}</span>`).join('')}</div>
       ${res.attack&&res.attack.length?`<div class="wrap mt">${res.attack.map(a=>`<span class="chip">${a.id} · ${a.tactic}</span>`).join('')}</div>`:''}
       <div class="wrap mt"><button class="btn pri" onclick="mwReport()">Rapport BTL2 ↗</button></div></div>`;};
