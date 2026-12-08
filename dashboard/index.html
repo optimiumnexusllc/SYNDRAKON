@@ -182,12 +182,12 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <a data-p="malware"><span class="ic">⬢</span>Analyse malware</a>
       <a data-p="hunting"><span class="ic">◎</span>Threat hunting</a>
       <a data-p="siem"><span class="ic">▦</span>SIEM</a>
-      <div class="grp">Formation</div>
-      <a data-p="labs"><span class="ic">▣</span>Labs BTL2</a>
+      <div class="grp">Opérations</div>
+      <a data-p="labs"><span class="ic">▣</span>Procédures</a>
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.40.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
+    <div class="foot"><b id="brandVer">v0.41.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
   </aside>
 
   <div class="main">
@@ -251,11 +251,11 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
         <div class="card" style="margin-bottom:16px"><div class="hd"><h3>Lancer un scan</h3><span class="tag">pipeline vulnmgmt</span></div>
           <div class="bd"><div class="flex">
             <select id="scanTool" style="max-width:190px">
-              <option value="nmap">Nmap — découverte (lab 32)</option>
-              <option value="openvas">OpenVAS — réseau (lab 33)</option>
-              <option value="nikto">Nikto — web (lab 34)</option>
-              <option value="wpscan">WPScan — WordPress (lab 35)</option>
-              <option value="nse">NSE — scripts (lab 36)</option>
+              <option value="nmap">Nmap — découverte (procédure 32)</option>
+              <option value="openvas">OpenVAS — réseau (procédure 33)</option>
+              <option value="nikto">Nikto — web (procédure 34)</option>
+              <option value="wpscan">WPScan — WordPress (procédure 35)</option>
+              <option value="nse">NSE — scripts (procédure 36)</option>
             </select>
             <input id="scanTarget" placeholder="cible — ex : 10.10.20.0/24 ou http://hôte">
             <button class="btn pri" onclick="runScan()" style="white-space:nowrap">Lancer le scan</button>
@@ -370,8 +370,8 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       </section>
 
       <section class="page" id="labs">
-        <div class="card"><div class="hd"><h3>Labs BTL2 — 36 travaux pratiques intégrés</h3><span class="tag">formation</span></div>
-          <div class="bd"><p class="muted" style="font-size:12.5px">Chaque lab du guide est intégré à SYNDRAKON : objectif, commande prête à lancer, technique MITRE ATT&amp;CK et compétence visée. Regroupés par domaine.</p>
+        <div class="card"><div class="hd"><h3>Procédures — 36 procédures opérationnelles intégrées</h3><span class="tag">opérationnel</span></div>
+          <div class="bd"><p class="muted" style="font-size:12.5px">Chaque procédure est intégrée à SYNDRAKON : objectif, commande prête à lancer, technique MITRE ATT&amp;CK et compétence visée. Regroupés par domaine.</p>
           <div id="labsBody" class="mt"></div></div></div>
       </section>
 
@@ -443,23 +443,23 @@ function applyBrand(b){
 }
 
 /* ---- routing ---- */
-const titles={overview:'Vue d\'ensemble',purple:'Purple · couverture',vulns:'Vulnérabilités',reports:'Rapports',malware:'Analyse malware',hunting:'Threat hunting',siem:'SIEM',labs:'Labs BTL2',whitelabel:'White-label'};
+const titles={overview:'Vue d\'ensemble',purple:'Purple · couverture',vulns:'Vulnérabilités',reports:'Rapports',malware:'Analyse malware',hunting:'Threat hunting',siem:'SIEM',labs:'Procédures',whitelabel:'White-label'};
 $('#nav').addEventListener('click',e=>{const a=e.target.closest('a[data-p]');if(!a)return;
   $$('.nav a').forEach(x=>x.classList.remove('on'));a.classList.add('on');
   const p=a.dataset.p;$$('.page').forEach(x=>x.classList.remove('on'));$('#'+p).classList.add('on');
   $('#pageTitle').textContent=titles[p];if(p==='overview')startCounters();if(p==='purple')setRing(100);if(p==='hunting')drawBeacon();if(p==='reports')pickFmt('html');if(p==='labs')loadLabs();});
 
-/* ---- Labs BTL2 catalog ---- */
+/* ---- Procédures catalog ---- */
 let _labsLoaded=false;
 async function loadLabs(){if(_labsLoaded)return;
   let data=SERVED?await api('/api/labs'):null;
-  if(!data||!data.labs){$('#labsBody').innerHTML='<p class="muted" style="font-size:12px">Servez la console (<span class="mono">syndrakon serve</span>) pour charger le catalogue des 36 labs. CLI : <span class="mono">syndrakon labs</span>.</p>';return;}
+  if(!data||!data.labs){$('#labsBody').innerHTML='<p class="muted" style="font-size:12px">Servez la console (<span class="mono">syndrakon serve</span>) pour charger le catalogue des 36 procédures. CLI : <span class="mono">syndrakon procedures</span>.</p>';return;}
   _labsLoaded=true;renderLabs(data);}
 let LABS_BY_N={};
 function renderLabs(data){const g={};data.labs.forEach(l=>{(g[l.domain]=g[l.domain]||[]).push(l);LABS_BY_N[l.n]=l;});
   $('#labsBody').innerHTML=Object.keys(g).map(dom=>`
-    <div class="hd" style="margin-top:16px"><h3>${dom}</h3><span class="tag">${g[dom].length} labs</span></div>
-    <table><thead><tr><th>#</th><th>Lab</th><th>ATT&CK</th><th>Objectif · compétence</th><th>Test</th></tr></thead><tbody>${g[dom].map(l=>`
+    <div class="hd" style="margin-top:16px"><h3>${dom}</h3><span class="tag">${g[dom].length} procédures</span></div>
+    <table><thead><tr><th>#</th><th>Procédure</th><th>ATT&CK</th><th>Objectif · compétence</th><th>Test</th></tr></thead><tbody>${g[dom].map(l=>`
       <tr><td class="mono">${String(l.n).padStart(2,'0')}</td>
       <td><b>${l.title}</b><div class="muted" style="font-size:10px">${l.module}</div></td>
       <td class="mono">${l.attack}</td>
@@ -526,7 +526,7 @@ function renderLabResult(r){
     return head+`<div style="font-size:12px"><b>Verdict : <span class="sc">${r.severity}</span></b> · type ${r.type} · score ${sc.score??0} · ${sc.confidence||''}</div>
     <p class="muted" style="font-size:11px">${sc.rationale||''}</p>
     ${fm?`<p class="muted" style="font-size:10px">Analyseur forcé « ${fm.module} » : ${fm.ok?'appliqué':('non applicable — '+(fm.error||''))}</p>`:''}
-    ${inds.length?`<table><thead><tr><th>Indicateur</th><th>Preuve</th><th>ATT&CK</th><th>Explication · lab</th></tr></thead><tbody>${inds.map(i=>`<tr><td><b>${i.name}</b></td><td class="mono" style="font-size:10px">${(i.evidence||'').replace(/</g,'&lt;')}</td><td class="mono">${i.attack||'—'}</td><td style="font-size:11px">${i.explanation||''}${i.lab?`<div class="muted" style="font-size:10px">↳ ${i.lab}</div>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="muted" style="font-size:11px">Aucun indicateur (échantillon inerte/bénin).</p>'}`;}
+    ${inds.length?`<table><thead><tr><th>Indicateur</th><th>Preuve</th><th>ATT&CK</th><th>Explication · procédure</th></tr></thead><tbody>${inds.map(i=>`<tr><td><b>${i.name}</b></td><td class="mono" style="font-size:10px">${(i.evidence||'').replace(/</g,'&lt;')}</td><td class="mono">${i.attack||'—'}</td><td style="font-size:11px">${i.explanation||''}${i.lab?`<div class="muted" style="font-size:10px">↳ ${i.lab}</div>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="muted" style="font-size:11px">Aucun indicateur (échantillon inerte/bénin).</p>'}`;}
   if(r.kind==='beacons'){const rows=r.rows||[];
     return head+`<div style="font-size:12px"><b>${rows.filter(x=>x.is_beacon).length} balise(s) détectée(s)</b></div><table><thead><tr><th>Source</th><th>Destination</th><th>Intervalle</th><th>Jitter</th><th>Score</th></tr></thead><tbody>${rows.map(b=>`<tr><td class="mono">${b.src}</td><td class="mono">${b.dst}</td><td>${b.interval_s}s</td><td>${b.jitter}</td><td class="${b.is_beacon?'sc':'muted'}"><b>${b.score}</b></td></tr>`).join('')}</tbody></table>`;}
   if(r.kind==='siem'){const s=r.siem||{};return head+`${r.query?`<div class="muted mono" style="font-size:10px">requête : ${(r.query||'').replace(/</g,'&lt;')}</div>`:''}<div style="font-size:12px"><b>${s.count} événement(s)</b> correspondant(s)</div><table><thead><tr><th>Source</th><th>Champs</th></tr></thead><tbody>${(s.events||[]).map(e=>{const{source,...f}=e;return `<tr><td class="mono">${source}</td><td class="mono" style="font-size:10px">${Object.entries(f).map(([k,v])=>k+'='+v).join(' · ')}</td></tr>`;}).join('')}</tbody></table>`;}
@@ -628,7 +628,7 @@ function mwRender(res,name){const t=res.triage;let extra='';
       ${dyn?`<div class="statline"><span class="muted">Analyse dynamique</span><b class="sl">${(dyn.behaviors||[]).join(', ')||'ingérée'}</b></div>`:''}
       ${res.scoring?`<div class="statline"><span class="muted">Score / confiance</span><b>${res.scoring.score} · ${res.scoring.confidence}</b></div>`:''}
       ${res.scoring?`<p class="muted mt" style="font-size:12px">${res.scoring.rationale}</p>`:''}
-      ${res.scoring&&res.scoring.indicators&&res.scoring.indicators.length?`<div class="muted mt" style="font-size:11px;text-transform:uppercase;letter-spacing:1px">Indicateurs &amp; preuves</div><table><thead><tr><th>Indicateur</th><th>Preuve</th><th>ATT&CK</th><th>Explication · lab</th></tr></thead><tbody>${res.scoring.indicators.map(i=>`<tr><td><b>${i.name}</b><div class="muted" style="font-size:10px">${i.category||''}</div></td><td class="mono" style="font-size:10px">${(i.evidence||'').replace(/</g,'&lt;')}</td><td class="mono">${i.attack||'—'}</td><td style="font-size:11px">${i.explanation||''}${i.lab?`<div class="muted" style="font-size:10px">↳ ${i.lab}</div>`:''}</td></tr>`).join('')}</tbody></table>`:''}
+      ${res.scoring&&res.scoring.indicators&&res.scoring.indicators.length?`<div class="muted mt" style="font-size:11px;text-transform:uppercase;letter-spacing:1px">Indicateurs &amp; preuves</div><table><thead><tr><th>Indicateur</th><th>Preuve</th><th>ATT&CK</th><th>Explication · procédure</th></tr></thead><tbody>${res.scoring.indicators.map(i=>`<tr><td><b>${i.name}</b><div class="muted" style="font-size:10px">${i.category||''}</div></td><td class="mono" style="font-size:10px">${(i.evidence||'').replace(/</g,'&lt;')}</td><td class="mono">${i.attack||'—'}</td><td style="font-size:11px">${i.explanation||''}${i.lab?`<div class="muted" style="font-size:10px">↳ ${i.lab}</div>`:''}</td></tr>`).join('')}</tbody></table>`:''}
       ${dyn?`<div class="muted mt" style="font-size:11px;text-transform:uppercase;letter-spacing:1px">Comportement dynamique (sandbox)</div><div class="wrap">${(dyn.behaviors||[]).map(b=>`<span class="chip">${b}</span>`).join('')||'<span class="muted">—</span>'}</div><table><thead><tr><th>Réseau observé</th></tr></thead><tbody>${[...(dyn.network.hosts||[]),...(dyn.network.dns||[]),...((dyn.network.http||[]).map(h=>h.uri||h))].map(v=>`<tr><td class="mono" style="font-size:10px">${(''+v).replace(/</g,'&lt;')}</td></tr>`).join('')||'<tr><td class="muted">aucun</td></tr>'}</tbody></table>`:''}
       <div class="wrap mt">${(t.capabilities||[]).map(c=>`<span class="chip">${c}</span>`).join('')}</div>
       ${res.attack&&res.attack.length?`<div class="wrap mt">${res.attack.map(a=>`<span class="chip">${a.id} · ${a.tactic}</span>`).join('')}</div>`:''}

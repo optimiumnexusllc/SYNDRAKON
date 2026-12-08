@@ -199,7 +199,7 @@ def overview() -> dict:
                              f"[{f.severity.name}] {f.target}"})
     if not findings:
         acts.append({"level": "muted",
-                     "text": "aucun engagement — lancez un scan, une analyse ou un test de lab"})
+                     "text": "aucun engagement — lancez un scan, une analyse ou une procédure"})
     return {
         "engagement": engs[0]["id"] if engs else None,
         "kpis": {"assets": c["assets"], "critical": sev.get("critical", 0),
@@ -392,7 +392,7 @@ def labs_report(n: int, req: LabRunReq) -> Response:
     from .labs import get, lab_workflow, run_lab
     lab = get(n)
     if not lab:
-        raise HTTPException(404, "lab introuvable")
+        raise HTTPException(404, "procédure introuvable")
     res = run_lab(n, params=req.params)
     wf = lab_workflow(n, params=req.params)
     if isinstance(wf, dict) and wf.get("error"):

@@ -25,11 +25,11 @@ def test_run_lab_malware_and_beacons(tmp_path, monkeypatch):
     import json as _j
 
     from syndrakon.labs import run_lab
-    (tmp_path / "lab01").mkdir()
-    (tmp_path / "lab01" / "btl2_trainer.exe").write_bytes(
+    (tmp_path / "proc01").mkdir()
+    (tmp_path / "proc01" / "btl2_trainer.exe").write_bytes(
         b"MZ" + b"\x00" * 60 + b"CreateRemoteThread\x00")
-    (tmp_path / "lab25").mkdir()
-    (tmp_path / "lab25" / "connexions.json").write_text(_j.dumps(
+    (tmp_path / "proc25").mkdir()
+    (tmp_path / "proc25" / "connexions.json").write_text(_j.dumps(
         {"connections": [{"src": "a", "dst": "c2", "ts": i*60, "bytes": 512} for i in range(6)]}))
     m = run_lab(1, root=str(tmp_path))
     assert m["kind"] == "malware" and "severity" in m and m["scoring"]

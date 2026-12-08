@@ -7,7 +7,7 @@
 #   sudo ./install.sh --service       # + install & enable the systemd service
 #   sudo ./install.sh --appliance     # + generate system branding (dry-run)
 #   ./install.sh --all                # core + docker + service + appliance
-#   sudo ./install.sh --with-tools    # + provisionne l'outillage externe des labs (apt/pipx)
+#   sudo ./install.sh --with-tools    # + provisionne l'outillage externe des procédures (apt/pipx)
 #   ./install.sh --rotate-secrets     # regénère les secrets .env (neo4j/postgres)
 #
 # Idempotent. Safe to re-run. See docs/DEPLOY.md.
@@ -75,10 +75,10 @@ python3 -m pip install -e "$ROOT/core[malware]" --quiet --break-system-packages 
   || python3 -m pip install -e "$ROOT/core[malware]" --quiet
 ok "syndrakon-core installé ($(syndrakon --help >/dev/null 2>&1 && echo 'CLI prête' || echo 'CLI via python -m'))"
 
-# --- échantillons des labs (bénins, pour que les tests tournent d'emblée) ----
-info "génération des échantillons des labs (~/samples)"
+# --- échantillons des procédures (bénins, pour que les tests tournent d'emblée) ----
+info "génération des échantillons des procédures (~/samples)"
 python3 "$ROOT/scripts/gen_samples.py" "$HOME/samples" >/dev/null 2>&1 \
-  && ok "échantillons des labs prêts (~/samples)" || warn "échantillons non générés"
+  && ok "échantillons des procédures prêts (~/samples)" || warn "échantillons non générés"
 
 # --- moteurs de référence (TALON/ORACLE sur disque ; DRAKE/AUGUR/WRAITH REST) -
 info "moteurs de référence locaux (vendor/talon, vendor/oracle)"
@@ -86,9 +86,9 @@ info "moteurs de référence locaux (vendor/talon, vendor/oracle)"
   "from syndrakon.engines import provision_local_engines as p; p()" 2>/dev/null) \
   && ok "moteurs TALON/ORACLE de référence prêts" || warn "moteurs de référence non provisionnés"
 
-# --- outillage externe des labs ---------------------------------------------
+# --- outillage externe des procédures ---------------------------------------------
 if [ "$WITH_TOOLS" = 1 ]; then
-  info "provisionnement de l'outillage externe des labs (deploy/provision/tools.sh)"
+  info "provisionnement de l'outillage externe des procédures (deploy/provision/tools.sh)"
   if [ "$(id -u)" = 0 ]; then bash "$ROOT/deploy/provision/tools.sh" || warn "provisioning partiel"
   else warn "outillage apt non posé (lancez: sudo $ROOT/deploy/provision/tools.sh)"; fi
 fi
@@ -129,7 +129,7 @@ $(ok "installation terminée")
   2. syndrakon doctor          # préflight complet (bloque si périmètre vide, etc.)
   3. syndrakon engines up      # moteurs de référence (les 5 passent « UP »)
   4. syndrakon serve           # console sur http://127.0.0.1:8900
-  5. Page « Labs BTL2 » → Lancer (échantillons déjà dans ~/samples)
+  5. Page « Procédures » → Lancer (échantillons déjà dans ~/samples)
 
   Moteurs : « up » lance les moteurs de référence locaux. Pour les VRAIS moteurs,
   initialisez les sous-modules (git submodule update --init --recursive) et/ou

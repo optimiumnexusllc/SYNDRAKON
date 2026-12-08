@@ -176,7 +176,7 @@ def malware_analysis_report(analysis: dict, *, brand=None, fmt: str = "html",
             for i in sc.get("indicators", []))
         ind_section = f"""
   <h3>Indicateurs &amp; preuves</h3>
-  <table><thead><tr><th>Indicateur</th><th>Preuve</th><th>ATT&CK</th><th>Explication · lab BTL2</th></tr></thead>
+  <table><thead><tr><th>Indicateur</th><th>Preuve</th><th>ATT&CK</th><th>Explication · procédure</th></tr></thead>
    <tbody>{irows or '<tr><td colspan=4 class=muted>Aucun indicateur — échantillon inerte/bénin.</td></tr>'}</tbody></table>""" if sc.get("indicators") or True else ""
         risk_html = f"""
  <section><h2>Analyse du risque (verdict explicable)</h2>
@@ -362,7 +362,7 @@ def malware_workflow_report(wf: dict, *, brand=None, fmt: str = "html") -> str:
   <table><thead><tr><th>Phase</th><th>Statut</th><th>Résumé</th></tr></thead><tbody>{phases}</tbody></table></section>
  {_dynamic_section_html(wf.get('dynamic'))}
  <section><h2>Indicateurs &amp; preuves</h2>
-  <table><thead><tr><th>Indicateur</th><th>Preuve</th><th>ATT&CK</th><th>Explication · lab</th></tr></thead>
+  <table><thead><tr><th>Indicateur</th><th>Preuve</th><th>ATT&CK</th><th>Explication · procédure</th></tr></thead>
    <tbody>{irows or '<tr><td colspan=4 class=muted>Aucun — échantillon inerte.</td></tr>'}</tbody></table>
   <h3>Couverture ATT&CK</h3><div>{atk or '<span class=muted>—</span>'}</div></section>
  <section><h2>IOC — priorisation (pyramide de la douleur)</h2>
@@ -539,7 +539,7 @@ def render_doc(kind: str, graph: AttackSurfaceGraph, scope: Scope, *, brand=None
 
 
 # --------------------------------------------------------------------------- #
-#  Rapport générique de lab BTL2 (contexte + exécution + workflow)            #
+#  Rapport générique de procédure BTL2 (contexte + exécution + workflow)            #
 # --------------------------------------------------------------------------- #
 def _lab_results_html(kind: str, res: dict) -> str:
     if res.get("error"):
@@ -629,9 +629,9 @@ def _lab_workflow_html(wf: dict | None) -> str:
 
 
 def lab_report_html(lab: dict, res: dict, wf: dict | None = None, *, brand=None) -> str:
-    """Rapport HTML d'un lab BTL2 : contexte + résultats d'exécution + workflow SOC."""
+    """Rapport HTML d'une procédure BTL2 : contexte + résultats d'exécution + workflow SOC."""
     n = lab["n"]
-    ctx = (f"<h2>Contexte du lab</h2><div class=kv>"
+    ctx = (f"<h2>Contexte de la procédure</h2><div class=kv>"
            f"<div>Domaine</div><div>{_esc(lab.get('domain', ''))}</div>"
            f"<div>Module</div><div>{_esc(lab.get('module', ''))}</div>"
            f"<div>ATT&CK</div><div class=mono>{_esc(lab.get('attack', ''))}</div>"
@@ -643,9 +643,9 @@ def lab_report_html(lab: dict, res: dict, wf: dict | None = None, *, brand=None)
     body = (ctx + "<h2>Résultats d'exécution</h2>"
             + _lab_results_html(lab.get("kind", ""), res)
             + _dynamic_section_html(dyn) + _lab_workflow_html(wf))
-    return _shell(title=f"Lab {n:02d} — {lab.get('title', '')}",
-                  subtitle=f"Lab {n:02d} · {lab.get('domain', '')} · {lab.get('module', '')}",
-                  kind_label="Rapport de lab BTL2", body=body, brand=brand)
+    return _shell(title=f"Procédure {n:02d} — {lab.get('title', '')}",
+                  subtitle=f"Procédure {n:02d} · {lab.get('domain', '')} · {lab.get('module', '')}",
+                  kind_label="Rapport de procédure BTL2", body=body, brand=brand)
 
 
 def _dynamic_section_html(dyn: dict | None) -> str:

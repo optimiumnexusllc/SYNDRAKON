@@ -120,7 +120,7 @@ def cmd_doctor(s: Settings, tools: bool = False) -> int:
 def _doctor_tools() -> int:
     from .provision import PER_LAB, tool_status
     rows = tool_status()
-    print("Outillage externe des labs (PATH) :\n")
+    print("Outillage externe des procédures (PATH) :\n")
     cur = None
     for dom, name, ok, role in rows:
         if dom != cur:
@@ -129,7 +129,7 @@ def _doctor_tools() -> int:
         g = "\033[1;32m✓\033[0m" if ok else "\033[1;33m✗\033[0m"
         print(f"     {g} {name:12s} {role}")
     miss = [n for _, n, ok, _ in rows if not ok]
-    print(f"\n  par lab (installés dans leur lab) : {', '.join(PER_LAB)}")
+    print(f"\n  par procédure (installés dans leur procédure) : {', '.join(PER_LAB)}")
     if miss:
         print(f"\n\033[1;33m! {len(miss)} outil(s) absent(s) : {', '.join(miss)}\033[0m")
         print("  → provisionnez-les :  sudo ./deploy/provision/tools.sh   "
@@ -170,19 +170,19 @@ def cmd_labs(n: int | None = None) -> int:
     if n is not None:
         lab = get(n)
         if not lab:
-            print(f"lab {n} introuvable (1–36)")
+            print(f"procédure {n} introuvable (1–36)")
             return 1
-        print(f"\n\033[1;35mLAB {lab['n']:02d} — {lab['title']}\033[0m")
+        print(f"\n\033[1;35mPROCÉDURE {lab['n']:02d} — {lab['title']}\033[0m")
         print(f"  Domaine  : {lab['domain']} · Module : {lab['module']} · ATT&CK : {lab['attack']}")
         print(f"  Objectif : {lab['objective']}")
-        print(f"  Apprend  : {lab['learn']}")
+        print(f"  Compétence : {lab['learn']}")
         print(f"  Lancer   : \033[36m{lab['command']}\033[0m\n")
         return 0
     for dom, labs in by_domain().items():
         print(f"\n\033[1;36m{dom}\033[0m")
         for lab in labs:
             print(f"  {lab['n']:02d} · {lab['title']:42s} {lab['attack']}")
-    print("\nDétail : syndrakon lab <n>")
+    print("\nDétail : syndrakon procedure <n>")
     return 0
 
 
@@ -474,11 +474,11 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("check")
     p_doc = sub.add_parser("doctor")
     p_doc.add_argument("--tools", action="store_true",
-                       help="vérifie l'outillage externe des labs")
-    p_labs = sub.add_parser("labs")
-    p_labs.add_argument("n", nargs="?", type=int, help="numéro de lab (détail)")
-    p_lab = sub.add_parser("lab")
-    p_lab.add_argument("n", type=int, help="numéro de lab (1–36)")
+                       help="vérifie l'outillage externe des procédures")
+    p_labs = sub.add_parser("procedures")
+    p_labs.add_argument("n", nargs="?", type=int, help="numéro de procédure (détail)")
+    p_lab = sub.add_parser("procedure")
+    p_lab.add_argument("n", type=int, help="numéro de procédure (1–36)")
     sub.add_parser("tools")
     sub.add_parser("defense")
     sub.add_parser("brand")
@@ -537,7 +537,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "analyze":
         _hdr()
         return cmd_analyze(args.file, args.out, args.dynamic)
-    if args.cmd in ("labs", "lab"):
+    if args.cmd in ("procedures", "procedure"):
         return cmd_labs(getattr(args, "n", None))
     if args.cmd == "scan":
         _hdr()
@@ -555,8 +555,8 @@ def main(argv: list[str] | None = None) -> int:
     return {
         "check": lambda: cmd_check(s),
         "doctor": lambda: cmd_doctor(s, getattr(args, "tools", False)),
-        "labs": lambda: cmd_labs(getattr(args, "n", None)),
-        "lab": lambda: cmd_labs(args.n),
+        "procedures": lambda: cmd_labs(getattr(args, "n", None)),
+        "procedure": lambda: cmd_labs(args.n),
         "tools": lambda: cmd_tools(s),
         "run": lambda: cmd_run(s, args.objective, args.waves),
         "report": lambda: cmd_report(s, args.format, args.kind),

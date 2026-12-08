@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # SYNDRAKON · update.sh — met à jour une installation existante :
 # pull, sous-modules, réinstall (avec extras), rafraîchit les échantillons des
-# labs, reconstruit docker, redémarre le service, puis préflight.
+# procédures, reconstruit docker, redémarre le service, puis préflight.
 #
 #   ./scripts/update.sh                # mise à jour standard
-#   sudo ./scripts/update.sh --with-tools   # + re-provisionne l'outillage des labs
+#   sudo ./scripts/update.sh --with-tools   # + re-provisionne l'outillage des procédures
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WITH_TOOLS=0; [ "${1:-}" = "--with-tools" ] && WITH_TOOLS=1
@@ -19,9 +19,9 @@ info "réinstallation de syndrakon-core (avec extras d'analyse)"
 python3 -m pip install -e "$ROOT/core[malware]" --quiet --break-system-packages 2>/dev/null \
   || python3 -m pip install -e "$ROOT/core[malware]" --quiet
 
-# (re)générer les échantillons des labs — requis par la page « Labs BTL2 »,
+# (re)générer les échantillons des procédures — requis par la page « Procédures »,
 # y compris pour une installation antérieure à leur introduction.
-info "échantillons des labs (~/samples)"
+info "échantillons des procédures (~/samples)"
 python3 "$ROOT/scripts/gen_samples.py" "$HOME/samples" >/dev/null && ok "échantillons à jour" || warn "échantillons non régénérés"
 
 # moteurs de référence (TALON/ORACLE sur disque -> available ; DRAKE/AUGUR/WRAITH = profil docker)
