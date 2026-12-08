@@ -183,7 +183,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.36.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
+    <div class="foot"><b id="brandVer">v0.36.1</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
   </aside>
 
   <div class="main">
@@ -571,7 +571,7 @@ function uploadMalware(input){const f=input.files[0];if(!f)return;const rd=new F
       <button class="btn" onclick="mwWorkflow()">Workflow SOC complet</button>
       <button class="btn" onclick="mwWorkflowReport()">Dossier SOC ↗</button></div>
       <div id="wfout"></div></div>`;};
-async function mwWorkflow(){if(!SERVED){alert('Disponible avec la console servie.');return;}if(!_lastMw)return;
+async function mwWorkflow(){if(!SERVED){alert('Disponible avec la console servie.');return;}if(!_lastMw){alert('Analysez d\'abord un fichier (bouton « Analyser un fichier »).');return;}
   $('#wfout').innerHTML='<p class="muted mt" style="font-size:12px">Exécution du workflow SOC…</p>';
   const wf=await api('/api/malware/workflow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data_b64:_lastMw.b64,filename:_lastMw.name})});
   if(!wf){$('#wfout').innerHTML='<p class="err">Échec.</p>';return;}
@@ -584,7 +584,7 @@ async function mwWorkflow(){if(!SERVED){alert('Disponible avec la console servie
     <table><tbody>${pb}</tbody></table>
     <div class="muted" style="font-size:10px;text-transform:uppercase;letter-spacing:1px;margin-top:10px">Règle YARA générée</div>
     <pre class="code" style="font-size:10px">${(wf.detections.yara||'').replace(/</g,'&lt;')}</pre>`;}
-async function mwWorkflowReport(){if(!SERVED){alert('Disponible avec la console servie.');return;}if(!_lastMw)return;
+async function mwWorkflowReport(){if(!SERVED){alert('Disponible avec la console servie.');return;}if(!_lastMw){alert('Analysez d\'abord un fichier (bouton « Analyser un fichier »).');return;}
   await _openHtml('/api/malware/workflow/report',{method:'POST',body:JSON.stringify({data_b64:_lastMw.b64,filename:_lastMw.name})});}
   rd.readAsDataURL(f);}
 function demoMalware(){$('#mwout').innerHTML=`<div class="mt">
