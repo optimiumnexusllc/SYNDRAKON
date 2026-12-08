@@ -248,7 +248,8 @@ def _tech_from_type(analysis) -> set[str]:
 def _module_sections_html(analysis) -> str:
     out = []
     for key, label in (("pe", "Analyse PE"), ("pdf", "Analyse PDF"),
-                       ("office", "Analyse Office"), ("shellcode", "Analyse shellcode"),
+                       ("office", "Analyse Office"), ("apk", "Analyse APK (Android)"),
+                       ("shellcode", "Analyse shellcode"),
                        ("powershell", "Analyse PowerShell")):
         mod = analysis.get(key)
         if not mod:

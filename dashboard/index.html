@@ -191,7 +191,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.42.1</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
+    <div class="foot"><b id="brandVer">v0.43.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
   </aside>
 
   <div class="main">
@@ -488,9 +488,10 @@ function labParamsNow(l,n){const p={};for(const f of (l.params||[])){const el=$(
   if(f.type==='file'){const file=el.files&&el.files[0];if(file)p[f.name+'_name']=file.name;}
   else if(el.value!=='')p[f.name]=el.value;}return p;}
 function updateLabCmd(n){const l=LABS_BY_N[n];const el=$('#labcmd-'+n);if(el)el.value=buildCommand(l,labParamsNow(l,n));}
+function _shq(s){s=''+s;return /[^A-Za-z0-9_@%+=:,./~-]/.test(s)?"'"+s.replace(/'/g,"'\\''")+"'":s;}
 function buildCommand(l,p){const kind=l.kind;const sample=(p.sample||l.sample||'').trim();const up=p.upload_name;
-  const path=up?up:(sample?('~/samples/'+sample):'<fichier>');
-  if(kind==='malware'){let c='syndrakon malware '+path;const m=(p.module||'auto').toLowerCase();if(m&&m!=='auto')c+=' --module '+m;if(p.sandbox_name)c+=' --dynamic '+p.sandbox_name;return c;}
+  const raw=up?up:(sample?('~/samples/'+sample):'<fichier>');const path=(up||sample)?_shq(raw):raw;
+  if(kind==='malware'){let c='syndrakon malware '+path;const m=(p.module||'auto').toLowerCase();if(m&&m!=='auto')c+=' --module '+m;if(p.sandbox_name)c+=' --dynamic '+_shq(p.sandbox_name);return c;}
   if(kind==='beacons'){const mc=p.min_conn;return 'curl -s localhost:8900/api/hunting/beacons -d @'+path+((mc&&String(mc)!=='4')?('   # min_conn='+mc):'');}
   if(kind==='siem'){const q=(p.query||'').trim();return q?('curl -s localhost:8900/api/siem/search -d \'{"query":"'+q+'"}\''):('curl -s localhost:8900/api/siem/search -d @'+path);}
   if(kind==='defense'){let ex='';if(l.n===23&&p.brute_threshold)ex='   # brute_threshold='+p.brute_threshold;else if(l.n===20&&p.rare_max)ex='   # rare_max='+p.rare_max;return 'syndrakon defense --input '+path+ex;}
@@ -647,6 +648,7 @@ function mwRender(res,name){const t=res.triage;let extra='';
   if(res.pe)extra=`<div class="statline"><span class="muted">.NET</span><b>${res.pe.is_dotnet?'oui':'non'}</b></div><div class="statline"><span class="muted">APIs suspectes</span><b>${(res.pe.suspicious_apis||[]).length}</b></div>`;
   if(res.pdf)extra=`<div class="statline"><span class="muted">Suspect</span><b>${(res.pdf.suspicious||[]).join(', ')||'—'}</b></div>`;
   if(res.office)extra=`<div class="statline"><span class="muted">Macros</span><b>${res.office.has_macros?'oui':'non'}</b></div>`;
+  if(res.apk)extra=`<div class="statline"><span class="muted">Permissions</span><b>${(res.apk.permissions||[]).length}</b></div><div class="statline"><span class="muted">Dangereuses</span><b class="${(res.apk.dangerous||[]).length?'sc':''}">${(res.apk.dangerous||[]).length}</b></div><div class="statline"><span class="muted">DEX</span><b>${res.apk.dex_count||0}</b></div>`;
   const dyn=res.dynamic&&res.dynamic.available?res.dynamic:null;
   $('#mwout').innerHTML=`<div class="mt"><div class="statline"><span class="muted">Fichier</span><b>${name}</b></div>
       <div class="statline"><span class="muted">Type</span><b>${res.type}</b></div>

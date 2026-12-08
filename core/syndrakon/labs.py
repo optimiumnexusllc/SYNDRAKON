@@ -6,6 +6,7 @@ import enum
 import io
 import json
 import os
+import re
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
 
@@ -122,13 +123,22 @@ def lab_steps(lab: dict) -> list[str]:
     return _STEPS.get(lab.get("kind"), [])
 
 
+def _shq(s: str) -> str:
+    """Échappe pour le shell en gardant ~ et / sûrs (sinon la commande copiée casse)."""
+    s = str(s)
+    if re.search(r"[^A-Za-z0-9_@%+=:,./~-]", s):
+        return "'" + s.replace("'", "'\\''") + "'"
+    return s
+
+
 def lab_command(lab: dict, params: dict | None = None) -> str:
     """Commande associée, intégrant les paramètres saisis dans le formulaire."""
     params = params or {}
     kind = lab["kind"]
     sample = (params.get("sample") or lab.get("sample") or "").strip()
     up = params.get("upload_name")
-    path = up if up else (f"~/samples/{sample}" if sample else "<fichier>")
+    raw = up if up else (f"~/samples/{sample}" if sample else "<fichier>")
+    path = _shq(raw) if (up or sample) else raw
     if kind == "malware":
         cmd = f"syndrakon malware {path}"
         m = (params.get("module") or "auto").lower()
@@ -136,7 +146,7 @@ def lab_command(lab: dict, params: dict | None = None) -> str:
             cmd += f" --module {m}"
         sb = params.get("sandbox_name")
         if sb:
-            cmd += f" --dynamic {sb}"
+            cmd += f" --dynamic {_shq(sb)}"
         return cmd
     if kind == "beacons":
         mc = params.get("min_conn")
