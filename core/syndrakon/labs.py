@@ -1,8 +1,12 @@
 """Catalogue des 36 labs BTL2 intégrés à SYNDRAKON (données du guide) + exécution."""
 from __future__ import annotations
 
+import csv
+import enum
+import io
 import json
 import os
+from dataclasses import asdict, is_dataclass
 from pathlib import Path
 
 CATALOG = [
@@ -65,51 +69,270 @@ def samples_root(root: str | None = None) -> Path:
     return Path(root or os.environ.get("SYNDRAKON_SAMPLES") or os.path.expanduser("~/samples"))
 
 
-def run_lab(n: int, root: str | None = None) -> dict:
-    """Exécute RÉELLEMENT le test du lab et renvoie le résultat."""
+# --------------------------------------------------------------------------- #
+#  Formulaire de paramétrage par lab                                          #
+# --------------------------------------------------------------------------- #
+_MAL_MODULES = ("auto", "pe", "pdf", "office", "shellcode", "powershell")
+_SCANNERS = ("nmap", "openvas", "nikto", "wpscan", "nse")
+
+
+def lab_params(lab: dict) -> list[dict]:
+    """Décrit les champs du formulaire de paramétrage et d'exécution d'un lab."""
+    kind = lab["kind"]
+    if kind == "scan":
+        target = (lab.get("command") or "").split()[-1] if lab.get("command") else ""
+        scanner = (lab.get("module") or "nmap").lower().split()[0]
+        return [
+            {"name": "target", "label": "Cible (dans le périmètre)", "type": "text",
+             "default": target, "placeholder": "10.10.20.0/24 ou http://hôte"},
+            {"name": "scanner", "label": "Scanner", "type": "select",
+             "default": scanner if scanner in _SCANNERS else "nmap", "options": list(_SCANNERS)},
+        ]
+    sample = lab.get("sample") or ""
+    p = [
+        {"name": "sample", "label": "Échantillon (chemin sous ~/samples)", "type": "text",
+         "default": sample, "placeholder": sample or "labNN/fichier"},
+        {"name": "upload", "label": "…ou téléverser votre propre fichier", "type": "file"},
+    ]
+    if kind == "malware":
+        p.append({"name": "module", "label": "Analyseur", "type": "select",
+                  "default": "auto", "options": list(_MAL_MODULES)})
+    elif kind == "beacons":
+        p.append({"name": "min_conn", "label": "Connexions minimum (min_conn)",
+                  "type": "number", "default": 4})
+    elif kind == "siem":
+        p.append({"name": "query", "label": "Recherche SIEM (DSL — vide = requête de l'échantillon)",
+                  "type": "text", "default": "", "placeholder": "source=sysmon url=admin"})
+    elif kind == "defense" and lab["n"] == 23:
+        p.append({"name": "brute_threshold", "label": "Seuil brute-force (tentatives)",
+                  "type": "number", "default": 5})
+    elif kind == "defense" and lab["n"] == 20:
+        p.append({"name": "rare_max", "label": "Fréquence « rare » maximum",
+                  "type": "number", "default": 1})
+    return p
+
+
+# --------------------------------------------------------------------------- #
+#  Helpers                                                                     #
+# --------------------------------------------------------------------------- #
+def _sev(s) -> str:
+    return s.name if hasattr(s, "name") else str(s)
+
+
+def _jsonable(obj):
+    """Rend un dataclass/enum sérialisable JSON (sévérités -> nom)."""
+    d = asdict(obj) if is_dataclass(obj) else obj
+
+    def fix(v):
+        if isinstance(v, enum.Enum):
+            return v.name
+        if isinstance(v, list):
+            return [fix(x) for x in v]
+        if isinstance(v, dict):
+            return {k: fix(x) for k, x in v.items()}
+        return v
+
+    return fix(d)
+
+
+def _csv_rows(text: str) -> list[dict]:
+    return list(csv.DictReader(io.StringIO(text)))
+
+
+def _find(d: dict, *keys: str) -> str:
+    """Première valeur non vide parmi plusieurs noms de colonnes possibles."""
+    for k in keys:
+        for kk, vv in d.items():
+            if kk.strip().lower() == k.lower() and str(vv).strip():
+                return str(vv).strip()
+    return ""
+
+
+def _win_events(rows: list[dict]) -> list[dict]:
+    out = []
+    for r in rows:
+        t = _find(r, "Type", "Entry Location").lower()
+        name = _find(r, "Name", "Entry")
+        path = _find(r, "Path", "Image Path")
+        if "run" in t or "run" in path.lower() or "run" in _find(r, "Entry Location").lower():
+            out.append({"type": "registry", "key": path or name or "HKCU\\...\\Run"})
+        elif "task" in t:
+            out.append({"type": "scheduled_task", "name": name})
+        elif "service" in t:
+            out.append({"type": "service", "state": "created", "name": name})
+        elif "wmi" in t:
+            out.append({"type": "wmi_subscription", "name": name})
+        else:
+            out.append({"type": "registry", "key": path or name})
+    return out
+
+
+def _linux_events(rows: list[dict]) -> list[dict]:
+    out = []
+    for r in rows:
+        t = _find(r, "Type").lower()
+        entry = _find(r, "Entry", "Name", "Path")
+        detail = _find(r, "Detail", "Line")
+        if t == "cron":
+            out.append({"type": "cron", "line": detail or entry})
+        elif t == "systemd":
+            out.append({"type": "systemd", "state": "created", "name": entry})
+        elif entry.endswith("authorized_keys"):
+            out.append({"type": "file", "path": entry})
+        elif t == "suid" or "suid" in detail.lower():
+            out.append({"type": "file", "path": entry, "suid": True})
+        else:
+            out.append({"type": "file", "path": entry})
+    return out
+
+
+def _empire_events(text: str) -> list[dict]:
+    out = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        parts = line.split()
+        url = next((p for p in parts if p.startswith("/")), "")
+        ua = line[line.find("("):].strip("()") if "(" in line else ""
+        out.append({"host": "-", "url": url, "user_agent": ua})
+    return out
+
+
+# --------------------------------------------------------------------------- #
+#  Exécution réelle d'un lab (paramétrable)                                    #
+# --------------------------------------------------------------------------- #
+def run_lab(n: int, params: dict | None = None, root: str | None = None) -> dict:
+    """Exécute RÉELLEMENT le test du lab avec les paramètres fournis."""
+    import base64
+
+    params = params or {}
     lab = get(n)
     if not lab:
         return {"error": "lab introuvable"}
-    kind, sample = lab["kind"], lab["sample"]
+    kind = lab["kind"]
     out = {"n": n, "title": lab["title"], "domain": lab["domain"],
            "kind": kind, "command": lab["command"]}
+
+    # --- Vulnerability management : build & gate, pas d'exécution directe ---
     if kind == "scan":
-        out["note"] = ("Scan de vulnérabilités : nécessite une cible dans le périmètre "
-                       "et le scanner installé. Lancez la commande en CLI, ou la page Vulnérabilités.")
+        target = (params.get("target") or "").strip() or (lab["command"].split()[-1])
+        scanner = (params.get("scanner") or (lab.get("module") or "nmap").split()[0]).strip().lower()
+        out["command"] = f"syndrakon verify {target}"
+        out["scan"] = {"target": target, "scanner": scanner}
+        out["note"] = (f"Scan « {scanner} » sur {target} : l'exécution réelle passe par la page "
+                       f"Vulnérabilités (ou la CLI) sous le gate de périmètre. Vérifiez que "
+                       f"« {target} » est dans le périmètre et que le scanner est installé.")
         return out
-    path = samples_root(root) / sample if sample else None
-    if not path or not path.exists():
-        out["error"] = (f"Échantillon introuvable : {sample}. "
-                        f"Lancez ./install-samples.sh (copie des samples vers ~/samples).")
-        return out
+
+    # --- Résolution de l'entrée : upload prioritaire, sinon chemin ~/samples ---
+    up = params.get("upload_b64")
+    sample = (params.get("sample") or lab.get("sample") or "").strip()
+    if up:
+        try:
+            data = base64.b64decode(up)
+        except Exception:
+            return {**out, "error": "Fichier téléversé invalide (base64)."}
+        out["input"] = params.get("upload_name") or sample or "fichier téléversé"
+    else:
+        if not sample:
+            out["note"] = "Aucun échantillon par défaut : téléversez un fichier à analyser."
+            return out
+        path = samples_root(root) / sample
+        if not path.exists():
+            out["error"] = (f"Échantillon introuvable : {sample}. "
+                            f"Lancez ./scripts/update.sh (régénère ~/samples).")
+            return out
+        data = path.read_bytes()
+        out["input"] = sample
+
+    # --- Malware (labs 1–19) ---
     if kind == "malware":
-        from .defense.malware import analyze
-        res = analyze(path.read_bytes())
-        sev = res["triage"]["severity"]
-        out.update(type=res["type"],
-                   severity=sev.name if hasattr(sev, "name") else sev,
+        from .defense.malware import (
+            analyze,
+            analyze_office,
+            analyze_pdf,
+            analyze_pe,
+            analyze_powershell,
+            analyze_shellcode,
+        )
+        res = analyze(data)
+        out.update(type=res["type"], severity=_sev(res["triage"]["severity"]),
                    scoring=res.get("scoring"), attack=res.get("attack"))
+        module = (params.get("module") or "auto").lower()
+        if module != "auto":
+            fns = {"pe": analyze_pe, "pdf": analyze_pdf, "office": analyze_office,
+                   "shellcode": analyze_shellcode, "powershell": analyze_powershell}
+            try:
+                arg = data.decode("utf-8", "replace") if module == "powershell" else data
+                rep = fns[module](arg)
+                out["forced_module"] = {"module": module, "ok": True,
+                                        "report": _jsonable(rep)}
+            except Exception as e:  # analyseur non applicable à ce type de fichier
+                out["forced_module"] = {"module": module, "ok": False,
+                                        "error": str(e)[:160]}
         return out
+
+    # --- Beacon / C2 (labs 25, 31) ---
     if kind == "beacons":
         from .defense import analyze_beacons
-        conns = json.loads(path.read_text()).get("connections", [])
-        out["rows"] = [{"src": b.src, "dst": b.dst, "interval_s": b.interval_s,
-                        "jitter": b.jitter, "score": b.score, "is_beacon": b.is_beacon}
-                       for b in analyze_beacons(conns)]
+        min_conn = int(params.get("min_conn") or 4)
+        conns = json.loads(data.decode("utf-8", "replace")).get("connections", [])
+        rows = analyze_beacons(conns, min_conn=min_conn)
+        out["rows"] = [{"src": b.src, "dst": b.dst, "connections": b.connections,
+                        "interval_s": b.interval_s, "jitter": b.jitter,
+                        "score": b.score, "is_beacon": b.score >= 0.75} for b in rows]
         return out
+
+    # --- SIEM (labs 28, 29) ---
     if kind == "siem":
         from .defense.models import Event
         from .defense.siem import EventStore
         from .defense.siem_apps import SearchApp
-        data = json.loads(path.read_text())
+        payload = json.loads(data.decode("utf-8", "replace"))
         es = EventStore()
-        for e in data.get("events", []):
+        for e in payload.get("events", []):
             es.ingest(Event(e.get("source", "web"),
                             {k: v for k, v in e.items() if k != "source"}))
-        res = SearchApp(es).search(data.get("query", "")) if data.get("query") else es.query()
+        query = (params.get("query") or payload.get("query") or "").strip()
+        res = SearchApp(es).search(query) if query else es.query()
+        out["query"] = query
         out["siem"] = {"count": len(res),
                        "events": [{"source": ev.source, **ev.fields} for ev in res[:50]]}
         return out
-    out["note"] = ("Module défensif : fournissez l'export (EVTX/logs/artefacts) et lancez "
-                   "via la page Threat hunting ou `syndrakon defense`.")
+
+    # --- Threat hunting défensif (labs 20–27) ---
+    if kind == "defense":
+        text = data.decode("utf-8", "replace")
+        findings = None
+        if n == 23:                                   # auth.log — brute-force / intrusion
+            from .defense.hunting import analyze_auth_log
+            findings = analyze_auth_log(text, brute_threshold=int(params.get("brute_threshold") or 5))
+        elif n == 20:                                 # Prefetch/Amcache — exécution
+            from .defense.hunting import hunt_execution
+            rows = _csv_rows(text)
+            events = [{"image": _find(r, "Path", "Image Path", "Name")} for r in rows]
+            findings = hunt_execution(events, rare_max=int(params.get("rare_max") or 1))
+        elif n == 21:                                 # Windows system hunt
+            from .defense.hunting import hunt_windows
+            findings = hunt_windows(_win_events(_csv_rows(text)))
+        elif n == 22:                                 # Linux system hunt
+            from .defense.hunting import hunt_linux
+            findings = hunt_linux(_linux_events(_csv_rows(text)))
+        elif n == 26:                                 # Empire C2 motifs
+            from .defense.hunting import hunt_empire
+            findings = hunt_empire(_empire_events(text))
+        if findings is not None:
+            out["findings"] = [{"title": f.title, "severity": _sev(f.severity),
+                                "technique": f.technique,
+                                "detail": getattr(f, "detail", None) or getattr(f, "image", None)
+                                or getattr(f, "host", "")} for f in findings]
+            return out
+        # labs 24/27/30 : on restitue le contenu réel analysé (parsing honnête)
+        out["parsed"] = text[:800]
+        out["note"] = ("Entrée chargée. Ce lab s'exploite via la page Threat hunting / SIEM "
+                       "(règles Sigma, consolidation de flotte, émulation).")
+        return out
+
+    out["note"] = "Type de lab non exécutable automatiquement."
     return out

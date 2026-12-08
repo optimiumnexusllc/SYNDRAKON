@@ -318,16 +318,28 @@ def malware(req: MalwareReq) -> dict:
 
 @app.get("/api/labs")
 def labs() -> dict:
-    """Catalogue des 36 labs BTL2 intégrés (objectif, commande, ATT&CK)."""
-    from .labs import CATALOG, by_domain
-    return {"domains": list(by_domain().keys()), "labs": CATALOG}
+    """Catalogue des 36 labs BTL2 intégrés (objectif, commande, ATT&CK, formulaire)."""
+    from .labs import CATALOG, by_domain, lab_params
+    enriched = [{**lab, "params": lab_params(lab)} for lab in CATALOG]
+    return {"domains": list(by_domain().keys()), "labs": enriched}
 
 
 @app.get("/api/labs/{n}/run")
 def labs_run(n: int) -> dict:
-    """Exécute réellement le test du lab n et renvoie le résultat."""
+    """Exécute le test du lab n avec ses paramètres par défaut."""
     from .labs import run_lab
     return run_lab(n)
+
+
+class LabRunReq(BaseModel):
+    params: dict = {}
+
+
+@app.post("/api/labs/{n}/run")
+def labs_run_params(n: int, req: LabRunReq) -> dict:
+    """Exécute réellement le test du lab n avec les paramètres du formulaire."""
+    from .labs import run_lab
+    return run_lab(n, params=req.params)
 
 
 @app.post("/api/malware/workflow")
