@@ -56,3 +56,13 @@ def test_rest_reference_services_make_engines_up():
     finally:
         for s in servers:
             s.shutdown()
+
+
+def test_pdf_generation_if_engine_present():
+    import pytest
+
+    from syndrakon.report_pdf import html_to_pdf, pdf_available
+    if not pdf_available():
+        pytest.skip("aucun moteur PDF sur l'hôte")
+    pdf = html_to_pdf("<!DOCTYPE html><html><body><h1>SYNDRAKON</h1></body></html>")
+    assert pdf and pdf[:5] == b"%PDF-"

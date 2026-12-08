@@ -639,8 +639,12 @@ def lab_report_html(lab: dict, res: dict, wf: dict | None = None, *, brand=None)
            f"<div>Compétence</div><div>{_esc(lab.get('learn', ''))}</div>"
            f"<div>Entrée</div><div class=mono>{_esc(res.get('input', '—'))}</div>"
            f"<div>Commande</div><div class=mono>{_esc(lab.get('command', ''))}</div></div>")
+    from .labs import lab_steps
+    steps = lab.get("steps") or lab_steps(lab)
+    steps_html = ("<h2>Étapes de la procédure</h2><ol>"
+                  + "".join(f"<li>{_esc(s)}</li>" for s in steps) + "</ol>") if steps else ""
     dyn = res.get("dynamic") or (wf or {}).get("dynamic")
-    body = (ctx + "<h2>Résultats d'exécution</h2>"
+    body = (ctx + steps_html + "<h2>Résultats d'exécution</h2>"
             + _lab_results_html(lab.get("kind", ""), res)
             + _dynamic_section_html(dyn) + _lab_workflow_html(wf))
     return _shell(title=f"Procédure {n:02d} — {lab.get('title', '')}",

@@ -111,6 +111,10 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
 .lpf{display:flex;flex-direction:column;gap:3px;font-size:10px;color:var(--sdk-fog);text-transform:uppercase;letter-spacing:.5px;min-width:160px;flex:1}
 .lpf input,.lpf select{font-size:12px;padding:6px 8px;border:1px solid var(--sdk-steel);border-radius:7px;background:var(--sdk-ink);color:var(--sdk-mist);font-family:inherit;text-transform:none;letter-spacing:0}
 .lpf input[type=file]{padding:4px;font-size:10px}
+.labcmd{font-family:ui-monospace,SFMono-Regular,Consolas,monospace !important;color:var(--sdk-cyan) !important;background:#0c0f17 !important;text-transform:none;letter-spacing:0}
+.labsteps{border:1px solid var(--sdk-steel);border-radius:10px;padding:10px 12px;background:rgba(20,26,38,.35);margin-bottom:8px}
+.labsteps ol{margin:0 0 0 18px;padding:0;font-size:12px;color:var(--sdk-mist)}
+.labsteps li{margin:3px 0}
 @media(max-width:1050px){.app{grid-template-columns:1fr}.side{display:none}.r6,.r4,.r3,.r2,.r2e{grid-template-columns:1fr 1fr}}
 .login{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(900px 500px at 50% 28%,rgba(139,92,246,.14),transparent 62%),rgba(8,10,15,.9);backdrop-filter:blur(7px)}
 .login.on{display:flex}
@@ -187,7 +191,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.41.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
+    <div class="foot"><b id="brandVer">v0.42.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
   </aside>
 
   <div class="main">
@@ -466,15 +470,32 @@ function renderLabs(data){const g={};data.labs.forEach(l=>{(g[l.domain]=g[l.doma
       <td style="font-size:11px">${l.objective||''}<div class="muted" style="font-size:10px;margin-top:2px">↳ ${l.learn||''}</div></td>
       <td><button class="btn" style="padding:5px 12px;font-size:11px" onclick="toggleLab(${l.n})">Paramétrer ▾</button></td></tr>
       <tr id="labres-${l.n}" style="display:none"><td></td><td colspan="4" style="padding-top:0"></td></tr>`).join('')}</tbody></table>`).join('');}
-function labForm(l){const ps=l.params||[];
+function labForm(l){const ps=l.params||[];const steps=l.steps||[];
   const field=p=>{const id=`lp-${l.n}-${p.name}`;const ph=p.placeholder?` placeholder="${p.placeholder}"`:'';
     if(p.type==='select')return `<label class="lpf"><span>${p.label}</span><select id="${id}">${p.options.map(o=>`<option${o==p.default?' selected':''}>${o}</option>`).join('')}</select></label>`;
     if(p.type==='file')return `<label class="lpf"><span>${p.label}</span><input type="file" id="${id}"></label>`;
     if(p.type==='number')return `<label class="lpf"><span>${p.label}</span><input type="number" id="${id}" value="${p.default??''}"></label>`;
     return `<label class="lpf"><span>${p.label}</span><input type="text" id="${id}" value="${p.default??''}"${ph}></label>`;};
-  return `<div class="labform">${ps.map(field).join('')}
-    <button class="btn pri" style="padding:6px 14px;font-size:11px;align-self:end" onclick="runLab(${l.n})">Exécuter ▸</button></div>
+  const stepsHtml=steps.length?`<div class="labsteps"><div class="muted" style="font-size:10px;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">Étapes de la procédure</div><ol>${steps.map(s=>`<li>${s}</li>`).join('')}</ol></div>`:'';
+  return `${stepsHtml}
+    <div class="labform" oninput="updateLabCmd(${l.n})" onchange="updateLabCmd(${l.n})">${ps.map(field).join('')}
+      <button class="btn pri" style="padding:6px 14px;font-size:11px;align-self:end" onclick="runLab(${l.n})">Exécuter ▸</button></div>
+    <label class="lpf" style="margin-top:8px"><span>Commande associée (paramètres intégrés)</span>
+      <input type="text" id="labcmd-${l.n}" class="labcmd" readonly value="${buildCommand(l,labParamsRaw(l)).replace(/"/g,'&quot;')}"></label>
     <div id="labout-${l.n}" style="margin-top:8px"></div>`;}
+function labParamsRaw(l){const p={};for(const f of (l.params||[])){if(f.type!=='file'&&f.default!==undefined&&f.default!=='')p[f.name]=f.default;}return p;}
+function labParamsNow(l,n){const p={};for(const f of (l.params||[])){const el=$(`#lp-${n}-${f.name}`);if(!el)continue;
+  if(f.type==='file'){const file=el.files&&el.files[0];if(file)p[f.name+'_name']=file.name;}
+  else if(el.value!=='')p[f.name]=el.value;}return p;}
+function updateLabCmd(n){const l=LABS_BY_N[n];const el=$('#labcmd-'+n);if(el)el.value=buildCommand(l,labParamsNow(l,n));}
+function buildCommand(l,p){const kind=l.kind;const sample=(p.sample||l.sample||'').trim();const up=p.upload_name;
+  const path=up?up:(sample?('~/samples/'+sample):'<fichier>');
+  if(kind==='malware'){let c='syndrakon malware '+path;const m=(p.module||'auto').toLowerCase();if(m&&m!=='auto')c+=' --module '+m;if(p.sandbox_name)c+=' --dynamic '+p.sandbox_name;return c;}
+  if(kind==='beacons'){const mc=p.min_conn;return 'curl -s localhost:8900/api/hunting/beacons -d @'+path+((mc&&String(mc)!=='4')?('   # min_conn='+mc):'');}
+  if(kind==='siem'){const q=(p.query||'').trim();return q?('curl -s localhost:8900/api/siem/search -d \'{"query":"'+q+'"}\''):('curl -s localhost:8900/api/siem/search -d @'+path);}
+  if(kind==='defense'){let ex='';if(l.n===23&&p.brute_threshold)ex='   # brute_threshold='+p.brute_threshold;else if(l.n===20&&p.rare_max)ex='   # rare_max='+p.rare_max;return 'syndrakon defense --input '+path+ex;}
+  if(kind==='scan'){const t=(p.target||'').trim()||(l.command||'').split(' ').pop();const sc=(p.scanner||l.module||'nmap').split(' ')[0].toLowerCase();return 'syndrakon verify '+t+'   # scanner='+sc;}
+  return l.command||'';}
 function toggleLab(n){const row=$('#labres-'+n);const cell=row.querySelector('td:nth-child(2)');
   if(row.style.display==='table-row'){row.style.display='none';return;}
   row.style.display='table-row';
@@ -496,8 +517,15 @@ let _LAB_LAST={};
 function labActions(n){return `<div class="wrap" style="margin-top:10px;gap:6px">
   <button class="btn" style="padding:5px 12px;font-size:11px" onclick="labWorkflow(${n})">Workflow SOC ▸</button>
   <button class="btn" style="padding:5px 12px;font-size:11px" onclick="labReport(${n})">Rapport ↗</button>
+  <button class="btn" style="padding:5px 12px;font-size:11px" onclick="labReportPdf(${n})">Rapport PDF ⤓</button>
   <button class="btn pri" style="padding:5px 12px;font-size:11px" onclick="labCase(${n})">Dossier (ZIP) ⤓</button>
   </div><div id="labwf-${n}"></div>`;}
+async function downloadPdf(url,body,filename){const tk=sdkToken();
+  const r=await fetch(url,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},tk?{'Authorization':'Bearer '+tk}:{}),body:JSON.stringify(body||{})});
+  if(r.status===501){alert('Génération PDF indisponible sur l\'hôte. Installez wkhtmltopdf (apt install wkhtmltopdf) — ou ouvrez « Rapport ↗ » puis Imprimer → Enregistrer en PDF.');return;}
+  if(!r.ok){alert('PDF : échec ('+r.status+').');return;}
+  const blob=await r.blob();const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=filename;a.click();URL.revokeObjectURL(u);}
+async function labReportPdf(n){await downloadPdf(`/api/labs/${n}/report?format=pdf`,{params:_LAB_LAST[n]||{}},`syndrakon-procedure-${String(n).padStart(2,'0')}.pdf`);}
 async function labWorkflow(n){const el=$('#labwf-'+n);el.innerHTML='<p class="muted" style="font-size:12px">Workflow SOC…</p>';
   const wf=await api(`/api/labs/${n}/workflow`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({params:_LAB_LAST[n]||{}})});
   if(!wf||wf.error){el.innerHTML='<p class="err" style="font-size:12px">'+((wf&&wf.error)||'Échec.')+'</p>';return;}
@@ -633,8 +661,10 @@ function mwRender(res,name){const t=res.triage;let extra='';
       <div class="wrap mt">${(t.capabilities||[]).map(c=>`<span class="chip">${c}</span>`).join('')}</div>
       ${res.attack&&res.attack.length?`<div class="wrap mt">${res.attack.map(a=>`<span class="chip">${a.id} · ${a.tactic}</span>`).join('')}</div>`:''}
       <div class="wrap mt"><button class="btn pri" onclick="mwReport()">Rapport BTL2 ↗</button>
+      <button class="btn" onclick="mwReportPdf()">Rapport PDF ⤓</button>
       <button class="btn" onclick="mwWorkflow()">Workflow SOC complet</button>
       <button class="btn" onclick="mwWorkflowReport()">Dossier SOC ↗</button>
+      <button class="btn" onclick="mwWorkflowPdf()">Dossier PDF ⤓</button>
       <button class="btn" onclick="document.getElementById('mwsand').click()">${dyn?'Sandbox ✓ (remplacer)':'+ Analyse dynamique (sandbox JSON)'}</button>
       <input type="file" id="mwsand" accept="application/json,.json" style="display:none" onchange="loadSandbox(this)"></div>
       <div id="wfout"></div></div>`;}
@@ -653,6 +683,10 @@ async function mwWorkflow(){if(!SERVED){alert('Disponible avec la console servie
     <pre class="code" style="font-size:10px">${(wf.detections.yara||'').replace(/</g,'&lt;')}</pre>`;}
 async function mwWorkflowReport(){if(!SERVED){alert('Disponible avec la console servie.');return;}if(!_lastMw){alert('Analysez d\'abord un fichier (bouton « Analyser un fichier »).');return;}
   await _openHtml('/api/malware/workflow/report',{method:'POST',body:JSON.stringify({data_b64:_lastMw.b64,filename:_lastMw.name,dynamic:_lastDyn})});}
+async function mwReportPdf(){if(!_lastMw){alert('Analysez d\'abord un fichier.');return;}
+  await downloadPdf('/api/malware/report?format=pdf',{data_b64:_lastMw.b64,filename:_lastMw.name,dynamic:_lastDyn},'syndrakon-rapport-btl2.pdf');}
+async function mwWorkflowPdf(){if(!_lastMw){alert('Analysez d\'abord un fichier.');return;}
+  await downloadPdf('/api/malware/workflow/report?format=pdf',{data_b64:_lastMw.b64,filename:_lastMw.name,dynamic:_lastDyn},'syndrakon-dossier-soc.pdf');}
 function demoMalware(){$('#mwout').innerHTML=`<div class="mt">
   <div class="statline"><span class="muted">Type</span><b>PE (exécutable Windows)</b></div>
   <div class="statline"><span class="muted">SHA256</span><span class="mono" style="font-size:11px">a1b2…c7ff</span></div>

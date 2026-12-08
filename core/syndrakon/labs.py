@@ -76,6 +76,91 @@ _MAL_MODULES = ("auto", "pe", "pdf", "office", "shellcode", "powershell")
 _SCANNERS = ("nmap", "openvas", "nikto", "wpscan", "nse")
 
 
+_STEPS = {
+    "malware": [
+        "Réception & chaîne de possession — empreintes MD5/SHA1/SHA256",
+        "Triage statique — type, entropie, chaînes, capacités",
+        "Analyse par module spécialisé (PE / PDF / Office / shellcode / PowerShell)",
+        "Analyse dynamique — comportements si un rapport de sandbox est fourni",
+        "Classification & verdict explicable (score + MITRE ATT&CK)",
+        "Extraction des IOC — pyramide de la douleur, bundle STIX 2.1",
+        "Ingénierie de détection — règles YARA + Sigma générées",
+        "Réponse PICERL & génération du dossier / rapport",
+    ],
+    "beacons": [
+        "Charger les connexions réseau (JSON)",
+        "Grouper par couple source/destination",
+        "Mesurer l'intervalle médian et la gigue (jitter)",
+        "Scorer la régularité — détection de balise (style RITA)",
+        "Qualifier le C2 et générer le rapport",
+    ],
+    "siem": [
+        "Ingérer les événements dans le moteur SIEM",
+        "Écrire la recherche (DSL de requête)",
+        "Filtrer et agréger les résultats",
+        "Qualifier les correspondances et générer le rapport",
+    ],
+    "defense": [
+        "Charger l'artefact (export CSV / log / JSON)",
+        "Normaliser les événements",
+        "Appliquer la chasse (règles de détection)",
+        "Cartographier MITRE ATT&CK",
+        "Générer le dossier / rapport",
+    ],
+    "scan": [
+        "Définir la cible (dans le périmètre autorisé)",
+        "Lancer le scanner sélectionné sous le gate d'approbation",
+        "Normaliser les résultats en findings",
+        "Prioriser le backlog (priorité × exploitabilité)",
+        "Générer le rapport de vulnérabilités",
+    ],
+}
+
+
+def lab_steps(lab: dict) -> list[str]:
+    """Étapes opérationnelles de la procédure (alignées sur le guide BTL2)."""
+    return _STEPS.get(lab.get("kind"), [])
+
+
+def lab_command(lab: dict, params: dict | None = None) -> str:
+    """Commande associée, intégrant les paramètres saisis dans le formulaire."""
+    params = params or {}
+    kind = lab["kind"]
+    sample = (params.get("sample") or lab.get("sample") or "").strip()
+    up = params.get("upload_name")
+    path = up if up else (f"~/samples/{sample}" if sample else "<fichier>")
+    if kind == "malware":
+        cmd = f"syndrakon malware {path}"
+        m = (params.get("module") or "auto").lower()
+        if m and m != "auto":
+            cmd += f" --module {m}"
+        sb = params.get("sandbox_name")
+        if sb:
+            cmd += f" --dynamic {sb}"
+        return cmd
+    if kind == "beacons":
+        mc = params.get("min_conn")
+        tail = f"   # min_conn={mc}" if mc not in (None, "", 4, "4") else ""
+        return f"curl -s localhost:8900/api/hunting/beacons -d @{path}{tail}"
+    if kind == "siem":
+        q = (params.get("query") or "").strip()
+        if q:
+            return "curl -s localhost:8900/api/siem/search -d '" + f'{{"query":"{q}"}}' + "'"
+        return f"curl -s localhost:8900/api/siem/search -d @{path}"
+    if kind == "defense":
+        extra = ""
+        if lab["n"] == 23 and params.get("brute_threshold"):
+            extra = f"   # brute_threshold={params['brute_threshold']}"
+        elif lab["n"] == 20 and params.get("rare_max"):
+            extra = f"   # rare_max={params['rare_max']}"
+        return f"syndrakon defense --input {path}{extra}"
+    if kind == "scan":
+        target = (params.get("target") or "").strip() or lab["command"].split()[-1]
+        scanner = (params.get("scanner") or (lab.get("module") or "nmap")).split()[0].lower()
+        return f"syndrakon verify {target}   # scanner={scanner}"
+    return lab.get("command", "")
+
+
 def lab_params(lab: dict) -> list[dict]:
     """Décrit les champs du formulaire de paramétrage et d'exécution d'un lab."""
     kind = lab["kind"]
@@ -214,7 +299,7 @@ def run_lab(n: int, params: dict | None = None, root: str | None = None) -> dict
         return {"error": "procédure introuvable"}
     kind = lab["kind"]
     out = {"n": n, "title": lab["title"], "domain": lab["domain"],
-           "kind": kind, "command": lab["command"]}
+           "kind": kind, "command": lab_command(lab, params), "steps": lab_steps(lab)}
 
     # --- Vulnerability management : build & gate, pas d'exécution directe ---
     if kind == "scan":
@@ -494,6 +579,13 @@ def build_lab_case(n: int, params: dict | None = None, root: str | None = None):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("report.html", report)
+        try:
+            from .report_pdf import html_to_pdf
+            pdf = html_to_pdf(report)
+            if pdf:
+                z.writestr("report.pdf", pdf)
+        except Exception:
+            pass
         z.writestr("run.json", _json.dumps(res, default=str, ensure_ascii=False, indent=2))
         if wf:
             z.writestr("workflow.json", _json.dumps(wf, default=str, ensure_ascii=False, indent=2))

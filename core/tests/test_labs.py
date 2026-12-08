@@ -41,3 +41,25 @@ def test_run_lab_missing_sample_and_scan():
     from syndrakon.labs import run_lab
     assert "introuvable" in run_lab(5, root="/nonexistent")["error"]
     assert run_lab(32)["kind"] == "scan" and "note" in run_lab(32)
+
+
+def test_lab_steps_per_kind():
+    from syndrakon.labs import get, lab_steps
+    assert len(lab_steps(get(1))) >= 5          # malware
+    assert len(lab_steps(get(32))) >= 4         # scan
+    assert all(isinstance(s, str) for s in lab_steps(get(1)))
+
+
+def test_lab_command_integrates_params():
+    from syndrakon.labs import get, lab_command
+    assert lab_command(get(1), {}).startswith("syndrakon malware ~/samples/proc01/")
+    assert "--module pe" in lab_command(get(1), {"module": "pe"})
+    assert "--dynamic rep.json" in lab_command(get(1), {"sandbox_name": "rep.json"})
+    assert "scanner=nikto" in lab_command(get(34), {"target": "http://x", "scanner": "nikto"})
+    assert "min_conn=10" in lab_command(get(25), {"min_conn": 10})
+
+
+def test_run_lab_returns_command_and_steps():
+    from syndrakon.labs import run_lab
+    r = run_lab(32, {"target": "10.0.0.0/24", "scanner": "nmap"})
+    assert r["steps"] and r["command"]

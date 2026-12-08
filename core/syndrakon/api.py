@@ -355,8 +355,8 @@ def malware_detonate(req: MalwareReq) -> dict:
 @app.get("/api/labs")
 def labs() -> dict:
     """Catalogue des 36 labs BTL2 intégrés (objectif, commande, ATT&CK, formulaire)."""
-    from .labs import CATALOG, by_domain, lab_params
-    enriched = [{**lab, "params": lab_params(lab)} for lab in CATALOG]
+    from .labs import CATALOG, by_domain, lab_params, lab_steps
+    enriched = [{**lab, "params": lab_params(lab), "steps": lab_steps(lab)} for lab in CATALOG]
     return {"domains": list(by_domain().keys()), "labs": enriched}
 
 
@@ -385,9 +385,23 @@ def labs_workflow(n: int, req: LabRunReq) -> dict:
     return lab_workflow(n, params=req.params)
 
 
+def _report_response(html: str, fmt: str, filename: str) -> Response:
+    """Renvoie le rapport en HTML (défaut) ou en PDF téléchargeable."""
+    if fmt == "pdf":
+        from .report_pdf import html_to_pdf
+        pdf = html_to_pdf(html)
+        if pdf is None:
+            raise HTTPException(
+                501, "Génération PDF indisponible sur l'hôte "
+                     "(installez wkhtmltopdf, ou `pip install syndrakon-core[pdf]`).")
+        return Response(pdf, media_type="application/pdf",
+                        headers={"Content-Disposition": f'attachment; filename="{filename}.pdf"'})
+    return Response(html, media_type="text/html")
+
+
 @app.post("/api/labs/{n}/report")
-def labs_report(n: int, req: LabRunReq) -> Response:
-    """Rapport HTML du lab n (contexte + exécution + workflow)."""
+def labs_report(n: int, req: LabRunReq, format: str = "html") -> Response:
+    """Rapport de la procédure n (HTML, ou PDF téléchargeable via ?format=pdf)."""
     from . import reporting_docs
     from .labs import get, lab_workflow, run_lab
     lab = get(n)
@@ -397,7 +411,8 @@ def labs_report(n: int, req: LabRunReq) -> Response:
     wf = lab_workflow(n, params=req.params)
     if isinstance(wf, dict) and wf.get("error"):
         wf = None
-    return Response(reporting_docs.lab_report_html(lab, res, wf), media_type="text/html")
+    html = reporting_docs.lab_report_html(lab, res, wf)
+    return _report_response(html, format, f"syndrakon-procedure-{n:02d}")
 
 
 @app.post("/api/labs/{n}/case")
@@ -421,8 +436,8 @@ def malware_workflow(req: MalwareReq) -> dict:
 
 
 @app.post("/api/malware/workflow/report")
-def malware_workflow_report(req: MalwareReq) -> Response:
-    """Rapport SOC (HTML) du workflow complet."""
+def malware_workflow_report(req: MalwareReq, format: str = "html") -> Response:
+    """Rapport SOC du workflow complet (HTML, ou PDF via ?format=pdf)."""
     try:
         data = base64.b64decode(req.data_b64)
     except Exception:
@@ -430,11 +445,12 @@ def malware_workflow_report(req: MalwareReq) -> Response:
     from . import reporting_docs
     from .defense.malware.workflow import build_workflow
     wf = build_workflow(data, filename=req.filename or "échantillon", dynamic=_dyn_from_req(req))
-    return Response(reporting_docs.malware_workflow_report(wf), media_type="text/html")
+    html = reporting_docs.malware_workflow_report(wf)
+    return _report_response(html, format, "syndrakon-dossier-soc")
 
 
 @app.post("/api/malware/report")
-def malware_report(req: MalwareReq) -> Response:
+def malware_report(req: MalwareReq, format: str = "html") -> Response:
     """Rapport d'analyse BTL2 (HTML) depuis un fichier base64."""
     try:
         data = base64.b64decode(req.data_b64)
@@ -444,7 +460,7 @@ def malware_report(req: MalwareReq) -> Response:
     html = reporting_docs.malware_analysis_report(
         malware_analyze(data, dynamic=_dyn_from_req(req)), fmt="html",
         filename=getattr(req, "filename", None) or "échantillon")
-    return Response(html, media_type="text/html")
+    return _report_response(html, format, "syndrakon-rapport-btl2")
 
 
 @app.get("/api/approvals")
