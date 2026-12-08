@@ -25,3 +25,11 @@ dashboard/shot*.png
 .idea/
 .vscode/
 *.log
+
+# Moteurs de référence locaux générés au runtime (ne pas committer)
+vendor/talon/
+vendor/oracle/
+vendor/drake/
+vendor/augur/
+vendor/wraith/
+runs/engines-ref.pid

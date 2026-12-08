@@ -32,7 +32,8 @@ class DrakeEngine(ToolAdapter):
 
     @property
     def base_url(self) -> str:
-        return self.config.get("drake_url", "http://127.0.0.1:8080").rstrip("/")
+        import os
+        return (self.config.get("drake_url") or os.environ.get("DRAKE_URL") or "http://127.0.0.1:8080").rstrip("/")
 
     def available(self) -> bool:
         try:

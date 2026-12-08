@@ -33,7 +33,8 @@ class WraithEngine(ToolAdapter):
 
     @property
     def base_url(self) -> str:
-        return self.config.get("wraith_url", "http://127.0.0.1:8787").rstrip("/")
+        import os
+        return (self.config.get("wraith_url") or os.environ.get("WRAITH_URL") or "http://127.0.0.1:8787").rstrip("/")
 
     def available(self) -> bool:
         try:

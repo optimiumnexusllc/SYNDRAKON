@@ -295,6 +295,52 @@ def cmd_malware(path: str, report: str | None = None, out: str | None = None,
     return 0
 
 
+def cmd_engines(action: str) -> int:
+    """Active/diagnostique les moteurs de référence locaux (DRAKE/TALON/AUGUR/WRAITH/ORACLE)."""
+    import subprocess
+    import sys
+
+    from .engines import provision_local_engines
+    pidf = Path("runs") / "engines-ref.pid"
+
+    if action in ("provision", "up"):
+        done = provision_local_engines()
+        print(f"Paquets de référence écrits : {', '.join(done) or 'déjà présents'} "
+              "(TALON/ORACLE dans vendor/).")
+    if action == "up":
+        if pidf.exists():
+            print(f"Services REST déjà lancés (PID {pidf.read_text().strip()}). "
+                  "`syndrakon engines down` pour arrêter.")
+        else:
+            pidf.parent.mkdir(parents=True, exist_ok=True)
+            p = subprocess.Popen([sys.executable, "-m", "syndrakon.engines.reference"],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 start_new_session=True)
+            pidf.write_text(str(p.pid))
+            print(f"Services REST de référence lancés (DRAKE/AUGUR/WRAITH) — PID {p.pid}.")
+        print("→ Rechargez la console : les 5 moteurs doivent passer « UP ».")
+        return 0
+    if action == "down":
+        if pidf.exists():
+            import os
+            import signal
+            try:
+                os.killpg(os.getpgid(int(pidf.read_text().strip())), signal.SIGTERM)
+            except Exception:
+                pass
+            pidf.unlink(missing_ok=True)
+            print("Services REST de référence arrêtés.")
+        else:
+            print("Aucun service de référence en cours.")
+        return 0
+    # status (et fin de provision)
+    s = Settings.load()
+    print("\nÉtat des moteurs (réel) :")
+    for a in s.adapters:
+        print(f"   {'● UP ' if a.available() else '○ down'}  {a.label}")
+    return 0
+
+
 def cmd_defense() -> int:
     from .defense import DetectionEngine
     eng = DetectionEngine()
@@ -465,6 +511,9 @@ def main(argv: list[str] | None = None) -> int:
     prep.add_argument("--format", choices=["md", "json", "sarif", "html"], default="md")
     prep.add_argument("--kind", choices=["engagement", "compliance", "executive"],
                       default="engagement")
+    peng = sub.add_parser("engines")
+    peng.add_argument("action", choices=["up", "down", "status", "provision"], nargs="?",
+                      default="status")
     ps = sub.add_parser("serve")
     ps.add_argument("--host", default="127.0.0.1")
     ps.add_argument("--port", type=int, default=8900)
@@ -476,6 +525,9 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_serve(args.host, args.port)
     if args.cmd == "mcp":
         return cmd_mcp(args.config, args.profile)
+    if args.cmd == "engines":
+        _hdr()
+        return cmd_engines(args.action)
     if args.cmd == "defense":
         _hdr()
         return cmd_defense()

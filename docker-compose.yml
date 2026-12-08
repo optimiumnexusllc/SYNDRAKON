@@ -14,7 +14,7 @@ name: syndrakon
 services:
   core:
     build: ./core
-    image: optimiumnexus/syndrakon-core:0.39.0
+    image: optimiumnexus/syndrakon-core:0.40.0
     command: uvicorn syndrakon.api:app --host 0.0.0.0 --port 8900
     ports: ["8900:8900"]
     env_file: [.env]
@@ -22,6 +22,11 @@ services:
       # Les échantillons des labs (générés côté hôte par install.sh / update.sh)
       # sont montés ici pour que la console Dockerisée les trouve.
       SYNDRAKON_SAMPLES: /app/samples
+      # Moteurs : par défaut, pointent vers le service « engines » de référence
+      # (profil reference-engines). Surchargez dans .env pour de vrais moteurs.
+      DRAKE_URL: ${DRAKE_URL:-http://engines:8080}
+      AUGUR_URL: ${AUGUR_URL:-http://engines:3000}
+      WRAITH_URL: ${WRAITH_URL:-http://engines:8787}
     volumes:
       - ./config:/app/config:ro
       - ./dashboard:/app/dashboard:ro
@@ -38,6 +43,26 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+    networks: [syndrakon]
+    restart: unless-stopped
+
+  # Moteurs de référence locaux (DRAKE/AUGUR/WRAITH — contrats REST documentés).
+  # Activez-les avec :  docker compose --profile reference-engines up -d
+  # Les vrais moteurs se branchent en surchargeant DRAKE_URL/AUGUR_URL/WRAITH_URL.
+  engines:
+    build: ./core
+    image: optimiumnexus/syndrakon-core:0.40.0
+    profiles: ["reference-engines"]
+    command: python -m syndrakon.engines.reference
+    environment:
+      SYNDRAKON_ENGINES_HOST: 0.0.0.0
+    expose: ["8080", "3000", "8787"]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8080/api/v1/health')\" || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     networks: [syndrakon]
     restart: unless-stopped
 

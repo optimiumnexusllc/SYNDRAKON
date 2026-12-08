@@ -80,6 +80,12 @@ info "génération des échantillons des labs (~/samples)"
 python3 "$ROOT/scripts/gen_samples.py" "$HOME/samples" >/dev/null 2>&1 \
   && ok "échantillons des labs prêts (~/samples)" || warn "échantillons non générés"
 
+# --- moteurs de référence (TALON/ORACLE sur disque ; DRAKE/AUGUR/WRAITH REST) -
+info "moteurs de référence locaux (vendor/talon, vendor/oracle)"
+(cd "$ROOT" && SYNDRAKON_VENDOR="$ROOT/vendor" python3 -c \
+  "from syndrakon.engines import provision_local_engines as p; p()" 2>/dev/null) \
+  && ok "moteurs TALON/ORACLE de référence prêts" || warn "moteurs de référence non provisionnés"
+
 # --- outillage externe des labs ---------------------------------------------
 if [ "$WITH_TOOLS" = 1 ]; then
   info "provisionnement de l'outillage externe des labs (deploy/provision/tools.sh)"
@@ -90,8 +96,8 @@ fi
 # --- docker -----------------------------------------------------------------
 if [ "$WITH_DOCKER" = 1 ]; then
   command -v docker >/dev/null || die "docker requis pour --with-docker"
-  info "démarrage de la pile (docker compose)"
-  (cd "$ROOT" && docker compose up -d)
+  info "démarrage de la pile (docker compose + moteurs de référence)"
+  (cd "$ROOT" && docker compose --profile reference-engines up -d)
   ok "pile démarrée — console: http://127.0.0.1:8900"
 fi
 
@@ -121,8 +127,13 @@ $(ok "installation terminée")
 Étapes suivantes:
   1. Éditez config/syndrakon.yaml (scope + modèle local) et config/branding.yaml
   2. syndrakon doctor          # préflight complet (bloque si périmètre vide, etc.)
-  3. syndrakon serve           # console sur http://127.0.0.1:8900
-  4. Page « Labs BTL2 » → Lancer (échantillons déjà dans ~/samples)
+  3. syndrakon engines up      # moteurs de référence (les 5 passent « UP »)
+  4. syndrakon serve           # console sur http://127.0.0.1:8900
+  5. Page « Labs BTL2 » → Lancer (échantillons déjà dans ~/samples)
+
+  Moteurs : « up » lance les moteurs de référence locaux. Pour les VRAIS moteurs,
+  initialisez les sous-modules (git submodule update --init --recursive) et/ou
+  surchargez DRAKE_URL/AUGUR_URL/WRAITH_URL. En docker : --profile reference-engines.
 
   Mise à jour ultérieure :   ./scripts/update.sh
   Modèle local en conteneur (optionnel) :

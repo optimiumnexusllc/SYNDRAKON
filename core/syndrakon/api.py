@@ -333,7 +333,7 @@ def malware(req: MalwareReq) -> dict:
 
 @app.post("/api/malware/dynamic")
 def malware_dynamic(req: MalwareReq) -> dict:
-    """Ingestion d'un rapport de sandbox (Cuckoo/CAPE ou SYNDRAKON) → analyse dynamique normalisée."""
+    """Ingestion d'un rapport de sandbox (Cuckoo/CAPE ou SYNDRAKON) → analyse dynamique."""
     from .defense.malware.dynamic import analyze_dynamic
     report = _dyn_from_req(req)
     if report is None:

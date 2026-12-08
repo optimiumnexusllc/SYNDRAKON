@@ -24,6 +24,12 @@ python3 -m pip install -e "$ROOT/core[malware]" --quiet --break-system-packages 
 info "échantillons des labs (~/samples)"
 python3 "$ROOT/scripts/gen_samples.py" "$HOME/samples" >/dev/null && ok "échantillons à jour" || warn "échantillons non régénérés"
 
+# moteurs de référence (TALON/ORACLE sur disque -> available ; DRAKE/AUGUR/WRAITH = profil docker)
+info "moteurs de référence (vendor/talon, vendor/oracle)"
+(cd "$ROOT" && SYNDRAKON_VENDOR="$ROOT/vendor" python3 -c \
+  "from syndrakon.engines import provision_local_engines as p; print('provisionnés:', p() or 'déjà présents')") \
+  && ok "moteurs TALON/ORACLE de référence prêts" || warn "provisioning moteurs ignoré"
+
 # outillage externe (optionnel, root)
 if [ "$WITH_TOOLS" = 1 ]; then
   if [ "$(id -u)" = 0 ]; then info "re-provisionnement de l'outillage"; bash "$ROOT/deploy/provision/tools.sh" || warn "provisioning partiel"
@@ -31,7 +37,8 @@ if [ "$WITH_TOOLS" = 1 ]; then
 fi
 
 if docker compose -f "$ROOT/docker-compose.yml" ps >/dev/null 2>&1; then
-  info "reconstruction de la pile docker"; (cd "$ROOT" && docker compose up -d --build)
+  info "reconstruction de la pile docker (+ moteurs de référence)"
+  (cd "$ROOT" && docker compose --profile reference-engines up -d --build)
 fi
 if systemctl is-active --quiet syndrakon 2>/dev/null; then
   info "redémarrage du service"; systemctl restart syndrakon

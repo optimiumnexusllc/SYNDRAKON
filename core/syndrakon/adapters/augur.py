@@ -34,7 +34,8 @@ class AugurEngine(ToolAdapter):
 
     @property
     def base_url(self) -> str:
-        return self.config.get("augur_url", "http://127.0.0.1:3000").rstrip("/")
+        import os
+        return (self.config.get("augur_url") or os.environ.get("AUGUR_URL") or "http://127.0.0.1:3000").rstrip("/")
 
     def available(self) -> bool:
         try:

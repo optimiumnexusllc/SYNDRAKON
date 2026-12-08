@@ -6,12 +6,19 @@ import shutil
 import subprocess
 from pathlib import Path
 
-VENDOR_ROOT = Path(os.environ.get("SYNDRAKON_VENDOR", "vendor")).resolve()
+
+def vendor_root() -> Path:
+    """Racine des sous-modules moteurs, résolue dynamiquement (SYNDRAKON_VENDOR)."""
+    return Path(os.environ.get("SYNDRAKON_VENDOR", "vendor")).resolve()
+
+
+# rétro-compat : certains appels historiques importent VENDOR_ROOT
+VENDOR_ROOT = vendor_root()
 
 
 def vendored(name: str) -> Path:
     """Path to a vendored submodule, e.g. vendored('talon')."""
-    return VENDOR_ROOT / name
+    return vendor_root() / name
 
 
 def have(binary: str) -> bool:

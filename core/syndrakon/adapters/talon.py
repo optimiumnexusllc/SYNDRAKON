@@ -46,8 +46,10 @@ class TalonEngine(ToolAdapter):
     def run(self, task: Task) -> AdapterResult:
         res = AdapterResult()
         run_name = f"sdk-{task.id}"
-        cmd = ["talon", "--target", task.target, "--scan-mode",
-               task.params.get("scan_mode", "standard"), "-n", "--run-name", run_name]
+        ref = vendored("talon") / "talon_ref.py"
+        base = (["talon"] if have("talon") else ["python", str(ref)])
+        cmd = base + ["--target", task.target, "--scan-mode",
+                      task.params.get("scan_mode", "standard"), "-n", "--run-name", run_name]
         if task.intent:
             cmd += ["--instruction", task.intent]
         res.log.append(f"[talon] $ {' '.join(cmd)}")
