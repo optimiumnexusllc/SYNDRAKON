@@ -393,7 +393,7 @@ def _report_response(html: str, fmt: str, filename: str) -> Response:
         if pdf is None:
             raise HTTPException(
                 501, "Génération PDF indisponible sur l'hôte "
-                     "(installez wkhtmltopdf, ou `pip install syndrakon-core[pdf]`).")
+                     "(installez chromium : apt install chromium — ou `pip install syndrakon-core[pdf]`).")
         return Response(pdf, media_type="application/pdf",
                         headers={"Content-Disposition": f'attachment; filename="{filename}.pdf"'})
     return Response(html, media_type="text/html")

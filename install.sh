@@ -86,6 +86,16 @@ info "moteurs de référence locaux (vendor/talon, vendor/oracle)"
   "from syndrakon.engines import provision_local_engines as p; p()" 2>/dev/null) \
   && ok "moteurs TALON/ORACLE de référence prêts" || warn "moteurs de référence non provisionnés"
 
+# --- moteur d'export PDF des rapports (chromium / weasyprint) ----------------
+info "moteur PDF des rapports"
+if ! python3 -c "from syndrakon.report_pdf import pdf_available; exit(0 if pdf_available() else 1)" 2>/dev/null; then
+  python3 -m pip install weasyprint --quiet --break-system-packages 2>/dev/null || true
+  if [ "$(id -u)" = 0 ] && ! python3 -c "from syndrakon.report_pdf import pdf_available; exit(0 if pdf_available() else 1)" 2>/dev/null; then
+    apt-get install -y chromium >/dev/null 2>&1 || apt-get install -y chromium-browser >/dev/null 2>&1 || true
+  fi
+fi
+python3 -c "from syndrakon.report_pdf import pdf_available; print('  ✓ moteur PDF prêt' if pdf_available() else '  ! PDF indisponible — sudo apt install chromium (sinon impression navigateur)')" 2>/dev/null || true
+
 # --- outillage externe des procédures ---------------------------------------------
 if [ "$WITH_TOOLS" = 1 ]; then
   info "provisionnement de l'outillage externe des procédures (deploy/provision/tools.sh)"

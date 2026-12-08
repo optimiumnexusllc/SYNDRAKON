@@ -191,7 +191,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.42.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
+    <div class="foot"><b id="brandVer">v0.42.1</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
   </aside>
 
   <div class="main">
@@ -522,7 +522,7 @@ function labActions(n){return `<div class="wrap" style="margin-top:10px;gap:6px"
   </div><div id="labwf-${n}"></div>`;}
 async function downloadPdf(url,body,filename){const tk=sdkToken();
   const r=await fetch(url,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},tk?{'Authorization':'Bearer '+tk}:{}),body:JSON.stringify(body||{})});
-  if(r.status===501){alert('Génération PDF indisponible sur l\'hôte. Installez wkhtmltopdf (apt install wkhtmltopdf) — ou ouvrez « Rapport ↗ » puis Imprimer → Enregistrer en PDF.');return;}
+  if(r.status===501){alert('Génération PDF indisponible sur l\'hôte. Installez chromium (sudo apt install chromium) — ou ouvrez « Rapport ↗ » puis Imprimer → Enregistrer en PDF.');return;}
   if(!r.ok){alert('PDF : échec ('+r.status+').');return;}
   const blob=await r.blob();const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=filename;a.click();URL.revokeObjectURL(u);}
 async function labReportPdf(n){await downloadPdf(`/api/labs/${n}/report?format=pdf`,{params:_LAB_LAST[n]||{}},`syndrakon-procedure-${String(n).padStart(2,'0')}.pdf`);}

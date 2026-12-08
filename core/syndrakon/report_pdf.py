@@ -55,15 +55,15 @@ def _via_chrome(html: str) -> bytes | None:
         src = Path(d) / "report.html"
         out = Path(d) / "report.pdf"
         src.write_text(html, encoding="utf-8")
-        try:
-            subprocess.run(
-                [exe, "--headless", "--disable-gpu", "--no-sandbox",
-                 f"--print-to-pdf={out}", "--no-pdf-header-footer", src.as_uri()],
-                capture_output=True, timeout=120)
-            if out.exists() and out.read_bytes()[:4] == b"%PDF":
-                return out.read_bytes()
-        except Exception:
-            return None
+        common = [exe, "--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage",
+                  f"--print-to-pdf={out}", "--no-pdf-header-footer", src.as_uri()]
+        for headless in ("--headless=new", "--headless"):
+            try:
+                subprocess.run([exe, headless] + common[1:], capture_output=True, timeout=120)
+                if out.exists() and out.read_bytes()[:4] == b"%PDF":
+                    return out.read_bytes()
+            except Exception:
+                continue
     return None
 
 
