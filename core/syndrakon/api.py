@@ -331,6 +331,44 @@ def malware(req: MalwareReq) -> dict:
     return res
 
 
+class YaraScanReq(BaseModel):
+    data_b64: str
+    filename: str | None = None
+    rules: str | None = None          # texte YARA (un ou plusieurs .yar concaténés)
+    rules_b64: list[str] | None = None  # ou chaque .yar encodé base64
+
+
+@app.post("/api/malware/yara-scan")
+def malware_yara_scan(req: YaraScanReq) -> dict:
+    """Scanne un fichier avec des règles YARA fournies (ou le répertoire SYNDRAKON_YARA_RULES)."""
+    import os
+    from pathlib import Path
+
+    from .defense.malware import combine_rules, scan_detail
+    try:
+        data = base64.b64decode(req.data_b64)
+    except Exception:
+        raise HTTPException(400, "data_b64 invalide")
+    texts: list[str] = []
+    if req.rules:
+        texts.append(req.rules)
+    for rb in (req.rules_b64 or []):
+        try:
+            texts.append(base64.b64decode(rb).decode("utf-8", "replace"))
+        except Exception:
+            raise HTTPException(400, "rules_b64 invalide")
+    rules_dir = os.environ.get("SYNDRAKON_YARA_RULES")
+    if not texts and rules_dir and Path(rules_dir).is_dir():
+        for p in sorted(Path(rules_dir).glob("*.yar")) + sorted(Path(rules_dir).glob("*.yara")):
+            texts.append(p.read_text(errors="replace"))
+    if not texts:
+        raise HTTPException(400, "Fournir des règles (rules / rules_b64) ou SYNDRAKON_YARA_RULES.")
+    res = scan_detail(data, combine_rules(texts))
+    res["filename"] = req.filename or "échantillon"
+    res["rule_files"] = len(texts)
+    return res
+
+
 @app.post("/api/malware/dynamic")
 def malware_dynamic(req: MalwareReq) -> dict:
     """Ingestion d'un rapport de sandbox (Cuckoo/CAPE ou SYNDRAKON) → analyse dynamique."""
@@ -393,7 +431,7 @@ def _report_response(html: str, fmt: str, filename: str) -> Response:
         if pdf is None:
             raise HTTPException(
                 501, "Génération PDF indisponible sur l'hôte "
-                     "(installez chromium : apt install chromium — ou `pip install syndrakon-core[pdf]`).")
+                     "(installez chromium, ou `pip install syndrakon-core[pdf]`).")
         return Response(pdf, media_type="application/pdf",
                         headers={"Content-Disposition": f'attachment; filename="{filename}.pdf"'})
     return Response(html, media_type="text/html")
