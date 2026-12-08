@@ -46,6 +46,10 @@ app = FastAPI(title="SYNDRAKON", version=__version__,
 settings = Settings.load()
 brand = load_brand()
 store = Store(os.environ.get("SYNDRAKON_DB", "runs/console.db"))
+try:
+    store.save_engagement(settings.scope)   # la console reflète toujours le périmètre actif
+except Exception:
+    pass
 auth_cfg = AuthConfig.load()
 _req_counter: Counter = Counter()
 
@@ -156,6 +160,59 @@ def report(eid: str, format: str = "json", kind: str = "engagement") -> Response
     media = {"md": "text/markdown", "json": "application/json",
              "sarif": "application/json", "html": "text/html"}[format]
     return Response(body, media_type=media)
+
+
+@app.get("/api/overview")
+def overview() -> dict:
+    """Instantané RÉEL consolidé pour la Vue d'ensemble (aucune donnée factice)."""
+    from .graph.attack_surface import AttackSurfaceGraph
+    engs = store.engagements()
+    g = store.load_graph(engs[0]["id"]) if engs else AttackSurfaceGraph()
+    c = g.counts()
+    sev = c["severity"]
+    findings = list(g.findings.values())
+    total = len(findings)
+    remediated = sum(1 for f in findings
+                     if f.status.name in ("REMEDIATION_READY", "FALSE_POSITIVE"))
+    cov_pct = round(100 * remediated / total) if total else 0
+    try:
+        pending = sum(1 for r in settings.approvals.all() if r.verdict.name == "PENDING")
+    except Exception:
+        pending = 0
+    engines = [{"name": a.name, "label": a.label, "up": _safe(a.available)}
+               for a in settings.adapters]
+    up = sum(1 for e in engines if e["up"])
+    prov = settings.provider
+    healthy = _safe(prov.health)
+    acts = [{"level": "ok" if up else "warn",
+             "text": f"console en ligne · {up}/{len(engines)} moteurs UP · "
+                     f"modèle {'joignable' if healthy else 'injoignable'}"}]
+    if settings.scope.violations:
+        nv = len(settings.scope.violations)
+        acts.append({"level": "err",
+                     "text": f"{nv} tentative(s) hors périmètre bloquée(s)"})
+    for f in sorted(findings, key=lambda x: x.severity.value, reverse=True)[:6]:
+        lvl = ("err" if f.severity.name in ("CRITICAL", "HIGH")
+               else "warn" if f.severity.name == "MEDIUM" else "ok")
+        acts.append({"level": lvl,
+                     "text": f"{(f.source or 'finding').lower()} · {f.title} "
+                             f"[{f.severity.name}] {f.target}"})
+    if not findings:
+        acts.append({"level": "muted",
+                     "text": "aucun engagement — lancez un scan, une analyse ou un test de lab"})
+    return {
+        "engagement": engs[0]["id"] if engs else None,
+        "kpis": {"assets": c["assets"], "critical": sev.get("critical", 0),
+                 "high": sev.get("high", 0), "findings": total,
+                 "approvals_pending": pending, "coverage_pct": cov_pct,
+                 "engines_up": up, "engines_total": len(engines)},
+        "engines": engines,
+        "model": {"provider": prov.name, "model": prov.model, "healthy": healthy},
+        "scope": {"allow": settings.scope.allow,
+                  "engagement": engs[0]["id"] if engs else None},
+        "graph": g.to_json(),
+        "activity": acts,
+    }
 
 
 @app.get("/api/graph")

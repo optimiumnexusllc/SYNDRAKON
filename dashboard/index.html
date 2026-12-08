@@ -183,7 +183,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.33.0</b><br><span class="sl">●</span> modèle local connecté</div>
+    <div class="foot"><b id="brandVer">v0.34.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
   </aside>
 
   <div class="main">
@@ -191,7 +191,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="pt" id="pageTitle">Vue d'ensemble</div>
       <div class="spacer"></div>
       <span class="pill armed"><span class="d"></span>Exploitation ARMÉE</span>
-      <span class="pill model"><span class="d"></span>vLLM · Qwen2.5-72B</span>
+      <span class="pill model"><span class="d"></span><span id="modelBadge">modèle local</span></span>
       <div class="av">ON</div>
     </div>
     <div class="scroll">
@@ -199,20 +199,20 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <!-- OVERVIEW -->
       <section class="page on" id="overview">
         <div class="row r6" style="margin-bottom:16px">
-          <div class="card kpi ac"><div class="l">Actifs</div><div class="v" id="kAssets" data-count="148">0</div></div>
-          <div class="card kpi"><div class="l">Agents</div><div class="v si" data-count="7">0</div></div>
-          <div class="card kpi"><div class="l">Critiques</div><div class="v sc" id="kCrit" data-count="3">0</div></div>
-          <div class="card kpi"><div class="l">Élevés</div><div class="v sh" id="kHigh" data-count="9">0</div></div>
-          <div class="card kpi"><div class="l">Approbations</div><div class="v sm" data-count="4">0</div></div>
-          <div class="card kpi"><div class="l">Couverture</div><div class="v sl" data-count="100" data-suffix="%">0</div></div>
+          <div class="card kpi ac"><div class="l">Actifs</div><div class="v" id="kAssets" data-count="0">0</div></div>
+          <div class="card kpi"><div class="l">Moteurs</div><div class="v si" id="kEngines">—</div></div>
+          <div class="card kpi"><div class="l">Critiques</div><div class="v sc" id="kCrit" data-count="0">0</div></div>
+          <div class="card kpi"><div class="l">Élevés</div><div class="v sh" id="kHigh" data-count="0">0</div></div>
+          <div class="card kpi"><div class="l">Approbations</div><div class="v sm" id="kAppr" data-count="0">0</div></div>
+          <div class="card kpi"><div class="l">Couverture</div><div class="v sl" id="kCov" data-count="0" data-suffix="%">0</div></div>
         </div>
         <div class="row r2" style="margin-bottom:16px">
           <div class="card"><div class="hd"><h3>Graphe de surface d'attaque</h3><span class="tag">source unifiée</span></div>
-            <div class="bd"><div class="graphwrap"><canvas id="graph"></canvas></div></div></div>
-          <div class="card"><div class="hd"><h3>Essaim d'agents</h3><span class="tag">planner → workers</span></div>
-            <div class="bd" id="swarm"></div></div>
+            <div class="bd"><div class="graphwrap"><canvas id="graph"></canvas><div id="graphEmpty" class="muted" style="display:none;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px">Aucun actif — lancez un scan, une analyse ou un engagement.</div></div></div></div>
+          <div class="card"><div class="hd"><h3>Moteurs &amp; modèle</h3><span class="tag">état réel</span></div>
+            <div class="bd" id="engines"></div></div>
         </div>
-        <div class="card"><div class="hd"><h3>Flux d'opérations · trafic enregistré</h3><span class="tag">tout tracé</span></div>
+        <div class="card"><div class="hd"><h3>Activité · flux d'opérations</h3><span class="tag">données live</span></div>
           <div class="bd"><div class="term" id="term"></div></div></div>
       </section>
 
@@ -397,13 +397,30 @@ async function loadLive(){
   if(!SERVED)return;
   const who=await api('/api/whoami');
   if(who&&who.auth_enabled&&!who.role){sdkLogin();return;}   // auth on, not logged in
+  const ov=await api('/api/overview');if(ov)renderOverview(ov);
   const sc=await api('/api/scanners');if(sc)renderScanners(sc);
   const def=await api('/api/defense');if(def&&def.attack_coverage)$('#siemCov').innerHTML=def.attack_coverage.map(t=>`<span class="chip">${t}</span>`).join('');
-  const g=await api('/api/graph');if(g&&g.counts&&g.counts.severity){const s=g.counts.severity;setCount('kAssets',g.counts.assets);setCount('kCrit',s.critical);setCount('kHigh',s.high);startCounters();}
   const engs=await api('/api/engagements');if(engs&&engs.length){CURRENT_ENG=engs[0].id;
     const vm=await api(`/api/engagements/${CURRENT_ENG}/vulnmgmt`);if(vm&&vm.length)renderVulnmgmt(vm);
     else{const fs=await api(`/api/engagements/${CURRENT_ENG}/findings`);if(fs)renderFindings(fs);}}
 }
+function renderOverview(ov){const k=ov.kpis||{};
+  setCount('kAssets',k.assets||0);setCount('kCrit',k.critical||0);setCount('kHigh',k.high||0);
+  setCount('kAppr',k.approvals_pending||0);setCount('kCov',k.coverage_pct||0);startCounters();
+  const ke=$('#kEngines');if(ke)ke.textContent=`${k.engines_up||0}/${k.engines_total||0}`;
+  // panneau Moteurs & modèle (réel)
+  const m=ov.model||{};
+  const mb=$('#modelBadge');if(mb)mb.textContent=`${m.provider||'modèle'} · ${m.model||''}`;
+  const fd=$('#footDot'),fs=$('#footState');if(fd)fd.style.color=m.healthy?'var(--sdk-low)':'var(--sdk-fog)';
+  if(fs)fs.textContent=m.healthy?'modèle local connecté':'modèle local injoignable';
+  const eng=(ov.engines||[]).map(e=>`<div class="statline"><span class="flex"><span class="sl" style="color:${e.up?'var(--sdk-low)':'var(--sdk-fog)'}">${e.up?'●':'○'}</span><b>${e.label||e.name}</b></span><span class="muted mono" style="font-size:11px">${e.up?'UP':'indisponible'}</span></div>`).join('');
+  $('#engines').innerHTML=eng+`<div class="statline"><span class="flex"><span class="sl" style="color:${m.healthy?'var(--sdk-low)':'var(--sdk-fog)'}">${m.healthy?'●':'○'}</span><b>Modèle</b></span><span class="muted mono" style="font-size:11px">${(m.provider||'')} · ${(m.model||'')}</span></div>`+(ov.engagement?`<div class="statline" style="border:0"><span class="muted">Engagement</span><span class="mono" style="font-size:11px">${ov.engagement}</span></div>`:'');
+  // flux d'activité (réel)
+  const term=$('#term');if(term){term.innerHTML='';(ov.activity||[]).forEach(a=>{const t=new Date().toLocaleTimeString('fr-FR');const tag=a.level&&a.level!=='muted'?`<span class="${a.level}">[${a.level.toUpperCase()}]</span>`:'';term.insertAdjacentHTML('beforeend',`<div><span class="t">${t}</span> ${a.text} ${tag}</div>`);});}
+  // graphe réel
+  const nodes=(ov.graph&&ov.graph.nodes)||[];GRAPH_NODES=nodes;
+  $('#graphEmpty').style.display=nodes.length?'none':'flex';
+  buildG();}
 function renderVulnmgmt(items){const tb=$('#vulnBody');if(!tb||!items.length)return;const cls={critical:'sc',high:'sh',medium:'sm',low:'sl',info:'si'};
   tb.innerHTML=items.map(v=>`<tr><td><span class="sev ${cls[v.severity]||''}"><span class="b" style="background:var(--sdk-${v.severity})"></span>${v.severity.slice(0,4).toUpperCase()}</span></td><td>${v.title}</td><td class=mono>${v.id.slice(0,10)}</td><td><b>${v.priority}</b></td><td class="${v.overdue?'sc':'muted'}">${v.sla_due.slice(0,10)}</td><td><span class="badge">${v.state}</span></td></tr>`).join('');}
 let CURRENT_ENG=null;
@@ -465,27 +482,32 @@ function renderLabResult(r){
 function startCounters(){$$('#overview [data-count]').forEach(el=>{const t=+el.dataset.count,s=el.dataset.suffix||'';let n=0;
   const step=Math.max(1,Math.ceil(t/40));clearInterval(el._i);el._i=setInterval(()=>{n=Math.min(t,n+step);el.textContent=n+s;if(n>=t)clearInterval(el._i);},18);});}
 
-/* ---- swarm ---- */
-const agents=[['⬡','planner','Planner','orchestre 6 branches · dual-graph','var(--sdk-violet)'],
-['◎','recon','Recon-1','amass + httpx → 23 sous-dom.','var(--sdk-cyan)'],
-['◎','recon','Recon-2','nuclei · 185k règles','var(--sdk-cyan)'],
-['⚔','exploit','Exploit-1','attend approbation · sqli','var(--sdk-magenta)'],
-['⚔','exploit','Exploit-2','valide PoC · CVE-2026-3312','var(--sdk-magenta)'],
-['✚','rem','CodeFix','prêt · ouvre PR correctifs','var(--sdk-low)']];
-$('#swarm').innerHTML=agents.map(a=>`<div class="statline"><span class="flex"><span style="color:${a[4]};width:20px">${a[0]}</span><b>${a[2]}</b></span><span class="muted mono" style="font-size:11px">${a[3]}</span></div>`).join('');
+/* ---- démo hors-ligne (file://) : essaim + flux illustratifs (NON servi) ---- */
+if(!SERVED){
+  const agents=[['⬡','Planner','orchestre les moteurs','var(--sdk-violet)'],
+  ['◎','Recon','découverte de surface','var(--sdk-cyan)'],
+  ['⚔','Exploit','exploitation (sous approbation)','var(--sdk-magenta)'],
+  ['✚','CodeFix','remédiation / PR','var(--sdk-low)']];
+  const sw=$('#engines');if(sw)sw.innerHTML='<p class="muted" style="font-size:11px;margin-bottom:8px">Démo hors-ligne — servez la console pour l\'état réel.</p>'+agents.map(a=>`<div class="statline"><span class="flex"><span style="color:${a[3]};width:20px">${a[0]}</span><b>${a[1]}</b></span><span class="muted mono" style="font-size:11px">${a[2]}</span></div>`).join('');
+  const term=$('#term');if(term){const t=new Date().toLocaleTimeString('fr-FR');term.innerHTML=`<div><span class="t">${t}</span> démo hors-ligne — aucune donnée live <span class="warn">[DEMO]</span></div>`;}
+}
 
-/* ---- ops terminal ---- */
-const term=$('#term');const feed=[['recon-1','httpx → 23 hôtes vivants','t'],['recon-2','nuclei : 6 templates positifs','warn'],['exploit-2','PoC CVE-2026-3312 confirmé','ok'],['planner','branche exploit-1 → file d\'approbation','t'],['purple','T1572 exercé → détection validée','ok'],['augur','secret scan : clé AWS exposée','err'],['codefix','correctif généré → PR en attente','t']];
-let fi=0;function log(w,m,k){const t=new Date().toLocaleTimeString('fr-FR');const d=document.createElement('div');d.innerHTML=`<span class="t">${t}</span> <span class="si">${w}</span> ${m} ${k&&k!=='t'?'<span class="'+k+'">['+k.toUpperCase()+']</span>':''}`;term.appendChild(d);term.scrollTop=term.scrollHeight;while(term.children.length>80)term.removeChild(term.firstChild);}
-log('planner','console en ligne · 5 moteurs · modèle local','ok');setInterval(()=>{const f=feed[fi++%feed.length];log(f[0],f[1],f[2]);},2400);
-
-/* ---- attack graph ---- */
+/* ---- attack graph (données réelles via GRAPH_NODES) ---- */
+let GRAPH_NODES=null;
 const cv=$('#graph'),ctx=cv.getContext('2d');let nodes=[],edges=[],tck=0;
 function sizeG(){const r=cv.parentElement.getBoundingClientRect();cv.width=r.width*devicePixelRatio;cv.height=r.height*devicePixelRatio;}
-function buildG(){sizeG();const W=cv.width,H=cv.height,cx=W/2,cy=H/2;nodes=[{x:cx,y:cy,r:9*devicePixelRatio,c:css('--sdk-violet'),ba:0,rad:0}];
+const _SEVC={critical:'--sdk-critical',high:'--sdk-high',medium:'--sdk-medium',low:'--sdk-low',info:'--sdk-info'};
+function buildG(){sizeG();const W=cv.width,H=cv.height,cx=W/2,cy=H/2;
+  nodes=[{x:cx,y:cy,r:9*devicePixelRatio,c:css('--sdk-violet'),ba:0,rad:0}];
+  let src;
+  if(SERVED){src=(GRAPH_NODES||[]).slice(0,40);}
+  else{src=Array.from({length:14},(_,i)=>({group:'asset'}));}  // démo file://
   const C=[css('--sdk-cyan'),css('--sdk-violet'),css('--sdk-magenta'),css('--sdk-high'),css('--sdk-low')];
-  for(let i=0;i<14;i++){const a=i/14*6.28+.4,rad=Math.min(W,H)*.33*(.55+Math.random()*.5);nodes.push({ba:a,rad,r:(5+Math.random()*3)*devicePixelRatio,c:C[i%5],x:cx+Math.cos(a)*rad,y:cy+Math.sin(a)*rad});}
-  edges=[];for(let i=1;i<nodes.length;i++){edges.push([0,i]);if(i>1&&Math.random()<.4)edges.push([i,1+(Math.random()*(i-1)|0)]);}}
+  const N=Math.max(src.length,1);
+  src.forEach((nd,i)=>{const a=i/N*6.28+.4,rad=Math.min(W,H)*.33*(.55+(i%5)*.09);
+    const col=nd&&nd.kind==='vuln'?css(_SEVC[(nd.sev||'high')]||'--sdk-high'):C[i%5];
+    nodes.push({ba:a,rad,r:(nd&&nd.group==='asset'?6:5)*devicePixelRatio,c:col,x:cx+Math.cos(a)*rad,y:cy+Math.sin(a)*rad});});
+  edges=[];for(let i=1;i<nodes.length;i++){edges.push([0,i]);if(i>1&&((i*7)%10)<4)edges.push([i,1+((i*3)%(i-1||1))]);}}
 function drawG(){if(!cv.width)return;tck+=.004;const W=cv.width,H=cv.height,cx=W/2,cy=H/2;ctx.clearRect(0,0,W,H);
   for(let i=1;i<nodes.length;i++){const n=nodes[i];const a=n.ba+Math.sin(tck+i)*.05;n.x=cx+Math.cos(a)*n.rad;n.y=cy+Math.sin(a)*n.rad;}
   ctx.lineWidth=devicePixelRatio;edges.forEach(([a,b])=>{const p=nodes[a],q=nodes[b];const g=ctx.createLinearGradient(p.x,p.y,q.x,q.y);g.addColorStop(0,p.c+'55');g.addColorStop(1,q.c+'22');ctx.strokeStyle=g;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();});
