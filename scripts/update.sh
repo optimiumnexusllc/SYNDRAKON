@@ -1,16 +1,35 @@
 #!/usr/bin/env bash
-# SYNDRAKON · update.sh — pull latest, update engines, rebuild, restart.
+# SYNDRAKON · update.sh — met à jour une installation existante :
+# pull, sous-modules, réinstall (avec extras), rafraîchit les échantillons des
+# labs, reconstruit docker, redémarre le service, puis préflight.
+#
+#   ./scripts/update.sh                # mise à jour standard
+#   sudo ./scripts/update.sh --with-tools   # + re-provisionne l'outillage des labs
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WITH_TOOLS=0; [ "${1:-}" = "--with-tools" ] && WITH_TOOLS=1
 c(){ printf '\033[%sm%s\033[0m\n' "$1" "$2"; }
-info(){ c "1;36" "→ $*"; }; ok(){ c "1;32" "✓ $*"; }
+info(){ c "1;36" "→ $*"; }; ok(){ c "1;32" "✓ $*"; }; warn(){ c "1;33" "! $*"; }
 
 info "git pull"; git -C "$ROOT" pull --ff-only
 info "mise à jour des moteurs (sous-modules)"
 git -C "$ROOT" submodule update --init --recursive --remote 2>/dev/null || true
-info "réinstallation de syndrakon-core"
-python3 -m pip install -e "$ROOT/core" --quiet --break-system-packages 2>/dev/null \
-  || python3 -m pip install -e "$ROOT/core" --quiet
+
+info "réinstallation de syndrakon-core (avec extras d'analyse)"
+python3 -m pip install -e "$ROOT/core[malware]" --quiet --break-system-packages 2>/dev/null \
+  || python3 -m pip install -e "$ROOT/core[malware]" --quiet
+
+# rafraîchir les échantillons des labs si une arborescence existe déjà
+if [ -d "$HOME/samples" ]; then
+  info "rafraîchissement des échantillons des labs (~/samples)"
+  python3 "$ROOT/scripts/gen_samples.py" "$HOME/samples" >/dev/null && ok "échantillons à jour" || warn "échantillons non régénérés"
+fi
+
+# outillage externe (optionnel, root)
+if [ "$WITH_TOOLS" = 1 ]; then
+  if [ "$(id -u)" = 0 ]; then info "re-provisionnement de l'outillage"; bash "$ROOT/deploy/provision/tools.sh" || warn "provisioning partiel"
+  else warn "outillage : relancez avec sudo ./scripts/update.sh --with-tools"; fi
+fi
 
 if docker compose -f "$ROOT/docker-compose.yml" ps >/dev/null 2>&1; then
   info "reconstruction de la pile docker"; (cd "$ROOT" && docker compose up -d --build)
@@ -18,4 +37,6 @@ fi
 if systemctl is-active --quiet syndrakon 2>/dev/null; then
   info "redémarrage du service"; systemctl restart syndrakon
 fi
+
 ok "SYNDRAKON à jour ($(git -C "$ROOT" rev-parse --short HEAD))"
+info "préflight :"; (cd "$ROOT" && syndrakon doctor 2>/dev/null || true)

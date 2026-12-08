@@ -75,6 +75,11 @@ python3 -m pip install -e "$ROOT/core[malware]" --quiet --break-system-packages 
   || python3 -m pip install -e "$ROOT/core[malware]" --quiet
 ok "syndrakon-core installé ($(syndrakon --help >/dev/null 2>&1 && echo 'CLI prête' || echo 'CLI via python -m'))"
 
+# --- échantillons des labs (bénins, pour que les tests tournent d'emblée) ----
+info "génération des échantillons des labs (~/samples)"
+python3 "$ROOT/scripts/gen_samples.py" "$HOME/samples" >/dev/null 2>&1 \
+  && ok "échantillons des labs prêts (~/samples)" || warn "échantillons non générés"
+
 # --- outillage externe des labs ---------------------------------------------
 if [ "$WITH_TOOLS" = 1 ]; then
   info "provisionnement de l'outillage externe des labs (deploy/provision/tools.sh)"
@@ -117,7 +122,9 @@ $(ok "installation terminée")
   1. Éditez config/syndrakon.yaml (scope + modèle local) et config/branding.yaml
   2. syndrakon doctor          # préflight complet (bloque si périmètre vide, etc.)
   3. syndrakon serve           # console sur http://127.0.0.1:8900
+  4. Page « Labs BTL2 » → Lancer (échantillons déjà dans ~/samples)
 
+  Mise à jour ultérieure :   ./scripts/update.sh
   Modèle local en conteneur (optionnel) :
      docker compose --profile local-model up -d   # démarre Ollama + pull auto du modèle
 N

@@ -26,10 +26,23 @@ sudo ./install.sh --service
 systemctl status syndrakon      # console sur 127.0.0.1:8900
 ```
 
-## Mise à jour
+## Mise à jour d'une installation existante
 
 ```bash
-./scripts/update.sh             # git pull + moteurs + rebuild + restart
+./scripts/update.sh                  # pull + sous-modules + réinstall (extras)
+                                     #  + rafraîchit ~/samples + rebuild/restart + doctor
+sudo ./scripts/update.sh --with-tools   # + re-provisionne l'outillage des labs
+```
+Les fichiers de config locaux (`config/*.yaml`, `.env`) sont préservés (gitignored).
+
+## Nouveau déploiement
+
+```bash
+git clone --recurse-submodules https://github.com/optimiumnexusllc/SYNDRAKON.git
+cd SYNDRAKON
+sudo ./install.sh --all              # cœur+extras, outillage, échantillons ~/samples,
+                                     #  secrets forts, docker, service, branding
+syndrakon doctor && syndrakon serve  # préflight puis console :8900
 ```
 
 ## Multi-hôtes (Ansible)
