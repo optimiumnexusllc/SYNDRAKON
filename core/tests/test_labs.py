@@ -19,3 +19,25 @@ def test_get_matches_guide_command():
     assert get(8)["title"] == "Office Document Analysis"
     assert "sample.docm" in get(8)["command"]
     assert get(99) is None
+
+
+def test_run_lab_malware_and_beacons(tmp_path, monkeypatch):
+    import json as _j
+
+    from syndrakon.labs import run_lab
+    (tmp_path / "lab01").mkdir()
+    (tmp_path / "lab01" / "btl2_trainer.exe").write_bytes(
+        b"MZ" + b"\x00" * 60 + b"CreateRemoteThread\x00")
+    (tmp_path / "lab25").mkdir()
+    (tmp_path / "lab25" / "connexions.json").write_text(_j.dumps(
+        {"connections": [{"src": "a", "dst": "c2", "ts": i*60, "bytes": 512} for i in range(6)]}))
+    m = run_lab(1, root=str(tmp_path))
+    assert m["kind"] == "malware" and "severity" in m and m["scoring"]
+    b = run_lab(25, root=str(tmp_path))
+    assert b["kind"] == "beacons" and b["rows"]
+
+
+def test_run_lab_missing_sample_and_scan():
+    from syndrakon.labs import run_lab
+    assert "introuvable" in run_lab(5, root="/nonexistent")["error"]
+    assert run_lab(32)["kind"] == "scan" and "note" in run_lab(32)

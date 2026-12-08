@@ -6,12 +6,12 @@
 <i>Plateforme agentique unifiée de pentest autonome — auto-hébergée, modèle local d'abord.</i></p>
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/status-v0.31.0%20·%20alpha-8B5CF6">
+  <img alt="status" src="https://img.shields.io/badge/status-v0.32.0%20·%20alpha-8B5CF6">
   <img alt="license" src="https://img.shields.io/badge/core-Apache--2.0-22D3EE">
   <img alt="models" src="https://img.shields.io/badge/models-Ollama%20·%20vLLM-EC4899">
   <img alt="self-hosted" src="https://img.shields.io/badge/self--hosted-100%25-35D8A6">
   <img alt="engines" src="https://img.shields.io/badge/moteurs-5%2F5%20prouvés-35D8A6">
-  <img alt="tests" src="https://img.shields.io/badge/tests-123%20✓-22D3EE">
+  <img alt="tests" src="https://img.shields.io/badge/tests-125%20✓-22D3EE">
 </p>
 
 ---
@@ -156,6 +156,7 @@ syndrakon mcp                            # serveur MCP (stdio)
 | `syndrakon doctor` | **préflight** : python, config, périmètre, modèle, moteurs, docker, secrets, RBAC (sort non-zéro si bloquant) |
 | `syndrakon doctor --tools` | inventaire de l'**outillage externe** des labs (présent/absent par domaine) |
 | `syndrakon labs` / `lab <n>` | catalogue des 36 labs BTL2 intégrés (objectif, commande, ATT&CK, compétence) |
+| page console « Labs BTL2 » | **exécute chaque test** d'un clic (bouton Lancer) et affiche le résultat réel, groupé par domaine |
 | `syndrakon run --objective "<but>"` | lance un engagement autonome (planner → moteurs) |
 | `syndrakon report --format <..> --kind <engagement\|compliance\|executive>` | rapport d'engagement, de conformité (NIST CSF) ou synthèse exécutive |
 | `syndrakon malware <f> --report html` | rapport d'analyse BTL2 (HTML/MD) |

@@ -148,7 +148,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
     <div class="loginErr" id="loginErr"></div>
     <div class="loginHint">Générez un jeton : <span class="mono">syndrakon token</span></div>
   </div>
-  <div class="loginFoot"><b id="loginVer">v0.31.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
+  <div class="loginFoot"><b id="loginVer">v0.32.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
 </div>
 
 <div class="app">
@@ -183,7 +183,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.31.0</b><br><span class="sl">●</span> modèle local connecté</div>
+    <div class="foot"><b id="brandVer">v0.32.0</b><br><span class="sl">●</span> modèle local connecté</div>
   </aside>
 
   <div class="main">
@@ -437,12 +437,29 @@ async function loadLabs(){if(_labsLoaded)return;
 function renderLabs(data){const g={};data.labs.forEach(l=>{(g[l.domain]=g[l.domain]||[]).push(l);});
   $('#labsBody').innerHTML=Object.keys(g).map(dom=>`
     <div class="hd" style="margin-top:16px"><h3>${dom}</h3><span class="tag">${g[dom].length} labs</span></div>
-    <table><thead><tr><th>#</th><th>Lab</th><th>ATT&CK</th><th>Objectif · compétence</th><th>Commande</th></tr></thead><tbody>${g[dom].map(l=>`
+    <table><thead><tr><th>#</th><th>Lab</th><th>ATT&CK</th><th>Objectif · compétence</th><th>Test</th></tr></thead><tbody>${g[dom].map(l=>`
       <tr><td class="mono">${String(l.n).padStart(2,'0')}</td>
       <td><b>${l.title}</b><div class="muted" style="font-size:10px">${l.module}</div></td>
       <td class="mono">${l.attack}</td>
       <td style="font-size:11px">${l.objective||''}<div class="muted" style="font-size:10px;margin-top:2px">↳ ${l.learn||''}</div></td>
-      <td class="mono" style="font-size:10px">${(l.command||'').replace(/</g,'&lt;')}</td></tr>`).join('')}</tbody></table>`).join('');}
+      <td><button class="btn pri" style="padding:5px 12px;font-size:11px" onclick="runLab(${l.n})">Lancer ▸</button></td></tr>
+      <tr id="labres-${l.n}" style="display:none"><td></td><td colspan="4" style="padding-top:0"></td></tr>`).join('')}</tbody></table>`).join('');}
+async function runLab(n){const row=$('#labres-'+n);const cell=row.querySelector('td:nth-child(2)');
+  row.style.display='table-row';cell.innerHTML='<p class="muted" style="font-size:12px">Exécution du test…</p>';
+  if(!SERVED){cell.innerHTML='<p class="muted" style="font-size:12px">Servez la console (<span class="mono">syndrakon serve</span>) pour exécuter les tests.</p>';return;}
+  const r=await api(`/api/labs/${n}/run`);if(!r){cell.innerHTML='<p class="err" style="font-size:12px">Échec.</p>';return;}
+  cell.innerHTML=renderLabResult(r);}
+function renderLabResult(r){
+  if(r.error)return `<p class="err" style="font-size:12px">${r.error}</p><p class="mono muted" style="font-size:10px">${(r.command||'').replace(/</g,'&lt;')}</p>`;
+  if(r.note)return `<p class="muted" style="font-size:12px">${r.note}</p><p class="mono muted" style="font-size:10px">${(r.command||'').replace(/</g,'&lt;')}</p>`;
+  if(r.kind==='malware'){const sc=r.scoring||{};const inds=(sc.indicators||[]);
+    return `<div style="font-size:12px"><b>Verdict : <span class="sc">${r.severity}</span></b> · type ${r.type} · score ${sc.score??0} · ${sc.confidence||''}</div>
+    <p class="muted" style="font-size:11px">${sc.rationale||''}</p>
+    ${inds.length?`<table><thead><tr><th>Indicateur</th><th>Preuve</th><th>ATT&CK</th><th>Explication · lab</th></tr></thead><tbody>${inds.map(i=>`<tr><td><b>${i.name}</b></td><td class="mono" style="font-size:10px">${(i.evidence||'').replace(/</g,'&lt;')}</td><td class="mono">${i.attack||'—'}</td><td style="font-size:11px">${i.explanation||''}${i.lab?`<div class="muted" style="font-size:10px">↳ ${i.lab}</div>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="muted" style="font-size:11px">Aucun indicateur (échantillon inerte/bénin).</p>'}`;}
+  if(r.kind==='beacons'){const rows=r.rows||[];
+    return `<div style="font-size:12px"><b>${rows.filter(x=>x.is_beacon).length} balise(s) détectée(s)</b></div><table><thead><tr><th>Source</th><th>Destination</th><th>Intervalle</th><th>Jitter</th><th>Score</th></tr></thead><tbody>${rows.map(b=>`<tr><td class="mono">${b.src}</td><td class="mono">${b.dst}</td><td>${b.interval_s}s</td><td>${b.jitter}</td><td class="${b.is_beacon?'sc':'muted'}"><b>${b.score}</b></td></tr>`).join('')}</tbody></table>`;}
+  if(r.kind==='siem'){const s=r.siem||{};return `<div style="font-size:12px"><b>${s.count} événement(s)</b> correspondant(s)</div><table><thead><tr><th>Source</th><th>Champs</th></tr></thead><tbody>${(s.events||[]).map(e=>{const{source,...f}=e;return `<tr><td class="mono">${source}</td><td class="mono" style="font-size:10px">${Object.entries(f).map(([k,v])=>k+'='+v).join(' · ')}</td></tr>`;}).join('')}</tbody></table>`;}
+  return `<p class="muted" style="font-size:12px">${JSON.stringify(r).slice(0,300)}</p>`;}
 
 /* ---- animated counters ---- */
 function startCounters(){$$('#overview [data-count]').forEach(el=>{const t=+el.dataset.count,s=el.dataset.suffix||'';let n=0;

@@ -266,6 +266,13 @@ def labs() -> dict:
     return {"domains": list(by_domain().keys()), "labs": CATALOG}
 
 
+@app.get("/api/labs/{n}/run")
+def labs_run(n: int) -> dict:
+    """Exécute réellement le test du lab n et renvoie le résultat."""
+    from .labs import run_lab
+    return run_lab(n)
+
+
 @app.post("/api/malware/report")
 def malware_report(req: MalwareReq) -> Response:
     """Rapport d'analyse BTL2 (HTML) depuis un fichier base64."""
