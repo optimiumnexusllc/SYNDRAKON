@@ -3,5 +3,7 @@ pyyaml>=6.0
 fastapi>=0.110
 uvicorn>=0.29
 pydantic>=2.6
+# export PDF des rapports (rendu dans le conteneur, sans chromium)
+weasyprint>=60.0
 # optional: Neo4j-backed attack-surface graph
 # neo4j>=5.0

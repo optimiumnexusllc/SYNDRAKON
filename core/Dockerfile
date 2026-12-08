@@ -7,6 +7,12 @@ FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app
 
+# Dépendances système de WeasyPrint (export PDF des rapports dans le conteneur).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf-2.0-0 libcairo2 \
+      libharfbuzz0b libffi8 fontconfig fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
