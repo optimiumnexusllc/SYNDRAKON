@@ -18,7 +18,7 @@ def _res():
 def test_report_for_routes_hunting_to_hunt_report():
     html = reporting_docs.report_for(_lab("defense"), _res())
     for s in ("Rapport de chasse", "Cadre PEAK", "TaHiTI", "Couverture MITRE ATT&CK",
-              "Pyramid of Pain", "Détections candidates", "Recommandations"):
+              "Pyramid of Pain", "Règles de détection", "Recommandations"):
         assert s in html
     assert html.strip().endswith("</html>")
 
@@ -42,3 +42,19 @@ def test_beacons_findings_normalised():
                      "jitter": 0.0, "score": 1.0, "is_beacon": True}]}
     html = reporting_docs.hunt_report_html(_lab("beacons"), res)
     assert "Balise C2 probable" in html and "T1071.001" in html
+
+
+def test_production_rules_sigma_and_yara():
+    """Les rapports de chasse livrent des règles Sigma + YARA prêtes production."""
+    from syndrakon.defense.detections import load_sigma_yaml
+    from syndrakon.defense.ruleset import rules_for
+    rs = rules_for(["T1059.001", "T1036.005", "T1110", "T1071.001"])
+    assert [r["technique"] for r in rs] == ["T1059", "T1036", "T1110", "T1071"]
+    # YARA présent là où un contenu existe (PowerShell, loader), pas ailleurs
+    assert rs[0]["yara"] and "T1059.001" in rs[0]["yara"]
+    assert rs[2]["yara"] is None                      # brute force = pas de YARA
+    # chaque Sigma est un YAML valide et stable (pas un brouillon)
+    for r in rs:
+        assert load_sigma_yaml(r["sigma"])
+        assert "status: stable" in r["sigma"]
+        assert "candidate" not in r["sigma"].lower()

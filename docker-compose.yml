@@ -14,7 +14,7 @@ name: syndrakon
 services:
   core:
     build: ./core
-    image: optimiumnexus/syndrakon-core:0.48.0
+    image: optimiumnexus/syndrakon-core:0.49.0
     command: uvicorn syndrakon.api:app --host 0.0.0.0 --port 8900
     ports: ["8900:8900"]
     env_file: [.env]
@@ -51,7 +51,7 @@ services:
   # Les vrais moteurs se branchent en surchargeant DRAKE_URL/AUGUR_URL/WRAITH_URL.
   engines:
     build: ./core
-    image: optimiumnexus/syndrakon-core:0.48.0
+    image: optimiumnexus/syndrakon-core:0.49.0
     profiles: ["reference-engines"]
     command: python -m syndrakon.engines.reference
     environment:

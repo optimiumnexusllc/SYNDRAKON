@@ -790,28 +790,21 @@ def _hunt_methodology_html() -> str:
 
 
 def _hunt_sigma_html(findings: list[tuple]) -> str:
-    seen, rules = set(), []
-    for sev, title, tech, detail in findings:
-        root = (tech or "").split(".")[0]
-        if not root or root in seen:
-            continue
-        seen.add(root)
-        kw = (detail.split()[0] if detail else title.split(":")[0]).strip()[:48] or title[:32]
-        rules.append("\n".join([
-            f"title: Détection candidate — {title[:60]}",
-            f"logsource: {{category: {('process_creation' if root in ('T1036','T1204','T1057','T1055','T1059') else 'generic')}}}",
-            "detection:",
-            "  selection:",
-            f"    message|contains: '{kw}'",
-            "  condition: selection",
-            f"level: {sev.lower()}",
-            f"tags: [attack.{root.lower()}]"]))
-        if len(rules) >= 4:
-            break
+    from .defense.ruleset import rules_for
+    techniques = [tech for _sev, _title, tech, _detail in findings if tech]
+    rules = rules_for(techniques)
     if not rules:
-        return "<p class=muted>Aucune détection candidate générée.</p>"
-    return ("<p class=muted>Règles Sigma candidates, à affiner et à tester avant mise en production :</p>"
-            "<pre>" + _esc("\n\n".join(rules)) + "</pre>")
+        return "<p class=muted>Aucune règle de détection associée aux techniques observées.</p>"
+    blocks = ["<p class=muted>Règles de détection prêtes pour la production "
+              "(Sigma + YARA), à borner au périmètre (chemins, seuils) avant "
+              "déploiement :</p>"]
+    for r in rules:
+        blocks.append(f"<h3>{_esc(r['technique'])} — Règle Sigma</h3>"
+                      f"<pre>{_esc(r['sigma'])}</pre>")
+        if r.get("yara"):
+            blocks.append(f"<h3>{_esc(r['technique'])} — Règle YARA</h3>"
+                          f"<pre>{_esc(r['yara'])}</pre>")
+    return "".join(blocks)
 
 
 def _hunt_reco_html(m: dict) -> str:
@@ -820,7 +813,7 @@ def _hunt_reco_html(m: dict) -> str:
         recs.append(("P1 — Immédiat", "Isoler les hôtes/comptes concernés, collecter les artefacts (Module 1) "
                      "et lancer la réponse à incident (NIST SP 800-61)."))
     if m["techniques"]:
-        recs.append(("P2 — Court terme", "Déployer les détections candidates (Sigma) dans le SIEM et "
+        recs.append(("P2 — Court terme", "Déployer les règles de détection (Sigma + YARA) dans le SIEM/EDR et "
                      "vérifier la couverture ATT&CK sur l'ensemble de la flotte (chasse à l'échelle)."))
     recs.append(("P3 — Durable", "Capitaliser : baseline des artefacts légitimes, règles versionnées, "
                  "et planification de la chasse en continu."))
@@ -860,12 +853,12 @@ def hunt_report_html(lab: dict, res: dict, wf: dict | None = None, *, brand=None
             + "<h2>7. Métriques</h2>" + _hunt_metrics_html(m)
             + "<h2>8. Pyramid of Pain</h2>" + pyramid
             + "<h2>9. Faux positifs &amp; réglage</h2>" + fp
-            + "<h2>10. Détections candidates (détection-as-code)</h2>" + _hunt_sigma_html(findings)
+            + "<h2>10. Règles de détection — Sigma &amp; YARA (prêtes production)</h2>" + _hunt_sigma_html(findings)
             + "<h2>11. Recommandations priorisées</h2>" + _hunt_reco_html(m)
             + "<h2>12. Leçons &amp; prochaines hypothèses</h2>"
             + "<ul><li>Documenter les faux positifs écartés pour affiner la prochaine itération.</li>"
             + "<li>Étendre la chasse aux hôtes voisins et aux sources de données corrélées.</li>"
-            + "<li>Convertir les détections candidates validées en règles de production versionnées.</li></ul>")
+            + "<li>Versionner les règles Sigma &amp; YARA fournies et les intégrer au pipeline de détection-as-code (CI).</li></ul>")
     return _shell(title=f"Rapport de chasse — Procédure {n:02d}",
                   subtitle=f"Threat Hunting · {_esc(lab.get('module', ''))} · {len(findings)} détection(s)",
                   kind_label="Rapport de chasse (Threat Hunting)", body=body, brand=brand)
