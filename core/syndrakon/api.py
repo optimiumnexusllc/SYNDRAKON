@@ -238,6 +238,8 @@ class WazuhConfigReq(BaseModel):
     indexer_url: str = ""
     user: str = ""
     password: str = ""
+    indexer_user: str = ""
+    indexer_password: str = ""
 
 
 @app.get("/api/integrations/wazuh")
@@ -251,9 +253,10 @@ def wazuh_set(req: WazuhConfigReq) -> dict:
     from .integrations.wazuh import load_config, public_config, save_config
     cur = load_config()
     cfg = {"api_url": req.api_url.strip(), "indexer_url": req.indexer_url.strip(),
-           "user": req.user.strip(),
-           # garde l'ancien mot de passe si le champ est laissé vide
-           "password": req.password or cur.get("password", "")}
+           "user": req.user.strip(), "indexer_user": req.indexer_user.strip(),
+           # garde les anciens mots de passe si le champ est laissé vide
+           "password": req.password or cur.get("password", ""),
+           "indexer_password": req.indexer_password or cur.get("indexer_password", "")}
     save_config(cfg)
     return public_config()
 

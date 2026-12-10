@@ -8,7 +8,7 @@ set of authorization guardrails.
 
 Built for AUTHORIZED engagements only. See SECURITY.md and AUTHORIZATION.md.
 """
-__version__ = "0.50.0"
+__version__ = "0.50.1"
 
 from .config import Settings
 from .orchestrator import Orchestrator

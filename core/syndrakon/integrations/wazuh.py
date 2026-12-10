@@ -65,7 +65,8 @@ def public_config() -> dict:
     """Configuration sans le mot de passe (pour l'UI)."""
     c = load_config()
     return {"api_url": c.get("api_url", ""), "indexer_url": c.get("indexer_url", ""),
-            "user": c.get("user", ""), "configured": bool(c.get("api_url"))}
+            "user": c.get("user", ""), "indexer_user": c.get("indexer_user", ""),
+            "configured": bool(c.get("api_url"))}
 
 
 # --- client réseau (honest runner) ----------------------------------------- #
@@ -80,11 +81,15 @@ def _http(url, method="GET", headers=None, body=None, timeout=15):
 
 
 class WazuhClient:
-    def __init__(self, api_url, user, password, indexer_url="", timeout=15):
+    def __init__(self, api_url, user, password, indexer_url="",
+                 indexer_user="", indexer_password="", timeout=15):
         self.api_url = (api_url or "").rstrip("/")
         self.user = user
         self.password = password
         self.indexer_url = (indexer_url or "").rstrip("/")
+        # L'indexer a souvent des identifiants distincts (admin) ; repli sur l'API.
+        self.indexer_user = indexer_user or user
+        self.indexer_password = indexer_password or password
         self.timeout = timeout
         self._token = None
 
@@ -94,10 +99,15 @@ class WazuhClient:
         if not c.get("api_url"):
             return None
         return cls(c["api_url"], c.get("user", ""), c.get("password", ""),
-                   c.get("indexer_url", ""), int(c.get("timeout", 15)))
+                   c.get("indexer_url", ""), c.get("indexer_user", ""),
+                   c.get("indexer_password", ""), int(c.get("timeout", 15)))
 
     def _basic(self) -> str:
         return base64.b64encode(f"{self.user}:{self.password}".encode()).decode()
+
+    def _basic_indexer(self) -> str:
+        return base64.b64encode(
+            f"{self.indexer_user}:{self.indexer_password}".encode()).decode()
 
     def authenticate(self) -> str:
         st, body = _http(f"{self.api_url}/security/user/authenticate?raw=true",
@@ -121,7 +131,7 @@ class WazuhClient:
     def _indexer_search(self, index: str, query: dict, size: int = 500) -> dict:
         body = json.dumps({"size": size, "query": query})
         st, resp = _http(f"{self.indexer_url}/{index}/_search",
-                         "POST", {"Authorization": f"Basic {self._basic()}",
+                         "POST", {"Authorization": f"Basic {self._basic_indexer()}",
                                   "Content-Type": "application/json"}, body, self.timeout)
         if st != 200:
             raise RuntimeError(f"indexer HTTP {st}")

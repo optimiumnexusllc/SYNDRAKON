@@ -56,9 +56,18 @@ def test_config_roundtrip(tmp_path, monkeypatch):
     monkeypatch.setenv("SYNDRAKON_INTEGRATIONS", str(tmp_path / "integ.json"))
     importlib.reload(wazuh)
     wazuh.save_config({"api_url": "https://w:55000", "user": "wazuh",
-                       "password": "secret", "indexer_url": "https://w:9200"})
+                       "password": "secret", "indexer_url": "https://w:9200",
+                       "indexer_user": "admin", "indexer_password": "adminpass"})
     pub = wazuh.public_config()
     assert pub["configured"] and pub["api_url"] == "https://w:55000"
-    assert "password" not in pub                      # jamais exposé
+    assert pub["indexer_user"] == "admin"
+    assert "password" not in pub and "indexer_password" not in pub   # jamais exposés
     cli = wazuh.WazuhClient.from_config()
     assert cli and cli.password == "secret"
+    assert cli.indexer_user == "admin" and cli.indexer_password == "adminpass"
+
+
+def test_indexer_creds_fall_back_to_api_creds():
+    cli = wazuh.WazuhClient("https://w:55000", "wazuh", "secret",
+                            indexer_url="https://w:9200")
+    assert cli.indexer_user == "wazuh" and cli.indexer_password == "secret"
