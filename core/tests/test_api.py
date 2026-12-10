@@ -64,3 +64,23 @@ def test_malware_analyze_endpoint():
     res = client.post("/api/malware/analyze",
                       json={"data_b64": base64.b64encode(pdf).decode()}).json()
     assert res["type"] == "pdf" and "JavaScript" in res["pdf"]["suspicious"]
+
+
+def test_history_records_analyses_and_feeds_overview():
+    import base64 as _b64
+    before = client.get("/api/history").json()["total"]
+    # une analyse malware doit être journalisée
+    data = _b64.b64encode(b"MZ\x90\x00powershell -enc ABCD").decode()
+    client.post("/api/malware/analyze", json={"data_b64": data, "filename": "x.bin"})
+    # une détection de balises C2 doit être journalisée
+    conns = [{"src": "10.0.0.5", "dst": "c2.evil", "ts": t * 60, "bytes": 256}
+             for t in range(8)]
+    client.post("/api/hunting/beacons", json={"connections": conns})
+    hist = client.get("/api/history").json()
+    assert hist["total"] >= before + 2
+    kinds = {i["kind"] for i in hist["items"]}
+    assert "analyse" in kinds and "chasse" in kinds
+    # la vue d'ensemble reflète l'historique
+    ov = client.get("/api/overview").json()
+    assert ov["kpis"]["analyses"] >= before + 2
+    assert any("ts" in a for a in ov["activity"])

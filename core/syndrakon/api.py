@@ -184,6 +184,9 @@ def overview() -> dict:
     up = sum(1 for e in engines if e["up"])
     prov = settings.provider
     healthy = _safe(prov.health)
+    hist = store.history_stats()
+    hby = hist["by_sev"]
+    hrows = store.recent_history(8)
     acts = [{"level": "ok" if up else "warn",
              "text": f"console en ligne · {up}/{len(engines)} moteurs UP · "
                      f"modèle {'joignable' if healthy else 'injoignable'}"}]
@@ -191,19 +194,27 @@ def overview() -> dict:
         nv = len(settings.scope.violations)
         acts.append({"level": "err",
                      "text": f"{nv} tentative(s) hors périmètre bloquée(s)"})
-    for f in sorted(findings, key=lambda x: x.severity.value, reverse=True)[:6]:
+    for h in hrows:
+        lvl = ("err" if h["severity"] in ("CRITICAL", "HIGH")
+               else "warn" if h["severity"] == "MEDIUM" else "ok")
+        suffix = f" · {h['count']} détection(s)" if h["count"] else ""
+        acts.append({"level": lvl, "ts": (h["ts"] or "")[11:19],
+                     "text": f"{h['kind']} · {h['title']} [{h['severity']}]{suffix}"})
+    for f in sorted(findings, key=lambda x: x.severity.value, reverse=True)[:4]:
         lvl = ("err" if f.severity.name in ("CRITICAL", "HIGH")
                else "warn" if f.severity.name == "MEDIUM" else "ok")
         acts.append({"level": lvl,
                      "text": f"{(f.source or 'finding').lower()} · {f.title} "
                              f"[{f.severity.name}] {f.target}"})
-    if not findings:
+    if not findings and not hrows:
         acts.append({"level": "muted",
-                     "text": "aucun engagement — lancez un scan, une analyse ou une procédure"})
+                     "text": "aucune activité — lancez un scan, une analyse ou une procédure"})
     return {
         "engagement": engs[0]["id"] if engs else None,
-        "kpis": {"assets": c["assets"], "critical": sev.get("critical", 0),
-                 "high": sev.get("high", 0), "findings": total,
+        "kpis": {"assets": c["assets"],
+                 "critical": sev.get("critical", 0) + hby.get("CRITICAL", 0),
+                 "high": sev.get("high", 0) + hby.get("HIGH", 0),
+                 "findings": total, "analyses": hist["total"],
                  "approvals_pending": pending, "coverage_pct": cov_pct,
                  "engines_up": up, "engines_total": len(engines)},
         "engines": engines,
@@ -213,6 +224,13 @@ def overview() -> dict:
         "graph": g.to_json(),
         "activity": acts,
     }
+
+
+@app.get("/api/history")
+def history(limit: int = 50) -> dict:
+    """Historique persistant de toutes les analyses, chasses et procédures."""
+    rows = store.recent_history(max(1, min(limit, 500)))
+    return {"total": store.history_stats()["total"], "items": rows}
 
 
 @app.get("/api/graph")
@@ -252,9 +270,15 @@ class BeaconReq(BaseModel):
 
 @app.post("/api/hunting/beacons")
 def hunting_beacons(req: BeaconReq) -> list[dict]:
-    return [{"src": b.src, "dst": b.dst, "interval_s": b.interval_s,
+    rows = [{"src": b.src, "dst": b.dst, "interval_s": b.interval_s,
              "jitter": b.jitter, "score": b.score, "is_beacon": b.is_beacon}
             for b in analyze_beacons(req.connections)]
+    nb = sum(1 for r in rows if r["is_beacon"])
+    if rows:
+        _record("chasse", "Détection de balises C2 (beaconing)",
+                severity="HIGH" if nb else "LOW", technique="T1071",
+                detail=f"{nb} balise(s) sur {len(rows)} flux", count=nb)
+    return rows
 
 
 class SearchReq(BaseModel):
@@ -319,6 +343,29 @@ def _dyn_from_req(req: "MalwareReq") -> dict | None:
     return None
 
 
+_SEV_ORD = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1, "INFO": 0}
+
+
+def _run_severity(res: dict) -> str:
+    if res.get("severity"):
+        return str(res["severity"])
+    f = res.get("findings")
+    if f:
+        return max((x.get("severity", "INFO") for x in f), key=lambda s: _SEV_ORD.get(s, 0))
+    if res.get("rows") is not None:
+        return "HIGH" if any(b.get("is_beacon") for b in res["rows"]) else "LOW"
+    return "INFO"
+
+
+def _record(kind: str, title: str, *, severity: str = "INFO", technique: str = "",
+            detail: str = "", count: int = 0) -> None:
+    try:
+        store.add_history(kind, title, severity=severity, technique=technique,
+                          detail=detail, count=count)
+    except Exception:
+        pass
+
+
 @app.post("/api/malware/analyze")
 def malware(req: MalwareReq) -> dict:
     try:
@@ -328,6 +375,11 @@ def malware(req: MalwareReq) -> dict:
     res = malware_analyze(data, dynamic=_dyn_from_req(req))
     t = res["triage"]
     t["severity"] = t["severity"].name if hasattr(t["severity"], "name") else t["severity"]
+    sc = res.get("scoring") or {}
+    atk = (res.get("attack") or [{}])[0].get("id", "") if res.get("attack") else ""
+    _record("analyse", req.filename or f"Analyse {res.get('type', '')}",
+            severity=sc.get("severity") or t["severity"], technique=atk,
+            detail=t.get("sha256", "")[:16], count=len(sc.get("indicators") or []))
     return res
 
 
@@ -398,11 +450,26 @@ def labs() -> dict:
     return {"domains": list(by_domain().keys()), "labs": enriched}
 
 
+_RUN_KIND = {"malware": "analyse", "defense": "chasse", "beacons": "chasse",
+             "siem": "recherche", "scan": "scan"}
+
+
+def _record_lab(n: int, res: dict) -> None:
+    f = res.get("findings")
+    cnt = len(f) if f is not None else len(res.get("rows", []) or [])
+    _record(_RUN_KIND.get(res.get("kind", ""), "procédure"),
+            f"P{n:02d} · {res.get('title', 'Procédure')}",
+            severity=_run_severity(res), technique=res.get("attack", "") or "",
+            detail=str(res.get("input", ""))[:120], count=cnt)
+
+
 @app.get("/api/labs/{n}/run")
 def labs_run(n: int) -> dict:
     """Exécute le test du lab n avec ses paramètres par défaut."""
     from .labs import run_lab
-    return run_lab(n)
+    res = run_lab(n)
+    _record_lab(n, res)
+    return res
 
 
 class LabRunReq(BaseModel):
@@ -413,7 +480,9 @@ class LabRunReq(BaseModel):
 def labs_run_params(n: int, req: LabRunReq) -> dict:
     """Exécute réellement le test du lab n avec les paramètres du formulaire."""
     from .labs import run_lab
-    return run_lab(n, params=req.params)
+    res = run_lab(n, params=req.params)
+    _record_lab(n, res)
+    return res
 
 
 @app.post("/api/labs/{n}/workflow")

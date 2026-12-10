@@ -158,7 +158,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
     <div class="loginErr" id="loginErr"></div>
     <div class="loginHint">Générez un jeton : <span class="mono">syndrakon token</span></div>
   </div>
-  <div class="loginFoot"><b id="loginVer">v0.33.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
+  <div class="loginFoot"><b id="loginVer">v0.47.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
 </div>
 
 <div class="app">
@@ -193,7 +193,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.46.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
+    <div class="foot"><b id="brandVer">v0.47.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
   </aside>
 
   <div class="main">
@@ -210,6 +210,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <section class="page on" id="overview">
         <div class="row r6" style="margin-bottom:16px">
           <div class="card kpi ac"><div class="l">Actifs</div><div class="v" id="kAssets" data-count="0">0</div></div>
+          <div class="card kpi"><div class="l">Analyses</div><div class="v" id="kAnalyses" data-count="0">0</div></div>
           <div class="card kpi"><div class="l">Moteurs</div><div class="v si" id="kEngines">—</div></div>
           <div class="card kpi"><div class="l">Critiques</div><div class="v sc" id="kCrit" data-count="0">0</div></div>
           <div class="card kpi"><div class="l">Élevés</div><div class="v sh" id="kHigh" data-count="0">0</div></div>
@@ -222,7 +223,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
           <div class="card"><div class="hd"><h3>Moteurs &amp; modèle</h3><span class="tag">état réel</span></div>
             <div class="bd" id="engines"></div></div>
         </div>
-        <div class="card"><div class="hd"><h3>Activité · flux d'opérations</h3><span class="tag">données live</span></div>
+        <div class="card"><div class="hd"><h3>Activité · flux d'opérations</h3><span class="tag" id="ovLive">données live</span></div>
           <div class="bd"><div class="term" id="term"></div></div></div>
       </section>
 
@@ -408,8 +409,13 @@ async function loadLive(){
     const vm=await api(`/api/engagements/${CURRENT_ENG}/vulnmgmt`);if(vm&&vm.length)renderVulnmgmt(vm);
     else{const fs=await api(`/api/engagements/${CURRENT_ENG}/findings`);if(fs)renderFindings(fs);}}
 }
+async function refreshOverview(){if(!SERVED)return;const ov=await api('/api/overview');if(ov)renderOverview(ov);}
+let OV_TIMER=null;
+function startOverviewLive(){if(!SERVED)return;refreshOverview();clearInterval(OV_TIMER);OV_TIMER=setInterval(refreshOverview,8000);}
+function stopOverviewLive(){clearInterval(OV_TIMER);OV_TIMER=null;}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopOverviewLive();else if($('#overview')&&$('#overview').classList.contains('on'))startOverviewLive();});
 function renderOverview(ov){const k=ov.kpis||{};
-  setCount('kAssets',k.assets||0);setCount('kCrit',k.critical||0);setCount('kHigh',k.high||0);
+  setCount('kAssets',k.assets||0);setCount('kAnalyses',k.analyses||0);setCount('kCrit',k.critical||0);setCount('kHigh',k.high||0);
   setCount('kAppr',k.approvals_pending||0);setCount('kCov',k.coverage_pct||0);startCounters();
   const ke=$('#kEngines');if(ke)ke.textContent=`${k.engines_up||0}/${k.engines_total||0}`;
   // panneau Moteurs & modèle (réel)
@@ -420,7 +426,8 @@ function renderOverview(ov){const k=ov.kpis||{};
   const eng=(ov.engines||[]).map(e=>`<div class="statline"><span class="flex"><span class="sl" style="color:${e.up?'var(--sdk-low)':'var(--sdk-fog)'}">${e.up?'●':'○'}</span><b>${e.label||e.name}</b></span><span class="muted mono" style="font-size:11px">${e.up?'UP':'indisponible'}</span></div>`).join('');
   $('#engines').innerHTML=eng+`<div class="statline"><span class="flex"><span class="sl" style="color:${m.healthy?'var(--sdk-low)':'var(--sdk-fog)'}">${m.healthy?'●':'○'}</span><b>Modèle</b></span><span class="muted mono" style="font-size:11px">${(m.provider||'')} · ${(m.model||'')}</span></div>`+(ov.engagement?`<div class="statline" style="border:0"><span class="muted">Engagement</span><span class="mono" style="font-size:11px">${ov.engagement}</span></div>`:'');
   // flux d'activité (réel)
-  const term=$('#term');if(term){term.innerHTML='';(ov.activity||[]).forEach(a=>{const t=new Date().toLocaleTimeString('fr-FR');const tag=a.level&&a.level!=='muted'?`<span class="${a.level}">[${a.level.toUpperCase()}]</span>`:'';term.insertAdjacentHTML('beforeend',`<div><span class="t">${t}</span> ${a.text} ${tag}</div>`);});}
+  const term=$('#term');if(term){term.innerHTML='';(ov.activity||[]).forEach(a=>{const t=a.ts||new Date().toLocaleTimeString('fr-FR');const tag=a.level&&a.level!=='muted'?`<span class="${a.level}">[${a.level.toUpperCase()}]</span>`:'';term.insertAdjacentHTML('beforeend',`<div><span class="t">${t}</span> ${a.text} ${tag}</div>`);});}
+  const lt=$('#ovLive');if(lt)lt.textContent='live · '+new Date().toLocaleTimeString('fr-FR');
   // graphe réel
   const nodes=(ov.graph&&ov.graph.nodes)||[];GRAPH_NODES=nodes;
   $('#graphEmpty').style.display=nodes.length?'none':'flex';
@@ -447,7 +454,7 @@ const titles={overview:'Vue d\'ensemble',purple:'Purple · couverture',vulns:'Vu
 $('#nav').addEventListener('click',e=>{const a=e.target.closest('a[data-p]');if(!a)return;
   $$('.nav a').forEach(x=>x.classList.remove('on'));a.classList.add('on');
   const p=a.dataset.p;$$('.page').forEach(x=>x.classList.remove('on'));$('#'+p).classList.add('on');
-  $('#pageTitle').textContent=titles[p];if(p==='overview')startCounters();if(p==='purple')setRing(100);if(p==='hunting'){drawBeacon();renderHuntGrid();}if(p==='reports')pickFmt('html');if(p==='labs')loadLabs();});
+  $('#pageTitle').textContent=titles[p];if(p==='overview'){startCounters();startOverviewLive();}else stopOverviewLive();if(p==='purple')setRing(100);if(p==='hunting'){drawBeacon();renderHuntGrid();}if(p==='reports')pickFmt('html');if(p==='labs')loadLabs();});
 
 /* ---- Procédures catalog ---- */
 let _labsLoaded=false;
@@ -817,7 +824,7 @@ function applyWL(){const n=$('#wlName').value,o=$('#wlOrg').value,c1=$('#wlC1').
   buildG();}
 function resetWL(){$('#wlName').value='SYNDRAKON';$('#wlOrg').value='OPTIMIUM NEXUS LLC';$('#wlTag').value='Unified Autonomous Offensive Intelligence';$('#wlC1').value='#22D3EE';$('#wlC2').value='#8B5CF6';$('#wlC3').value='#EC4899';applyWL();}
 
-startCounters();applyWL();loadLive();
+startCounters();applyWL();loadLive();startOverviewLive();
 </script>
 </body>
 </html>

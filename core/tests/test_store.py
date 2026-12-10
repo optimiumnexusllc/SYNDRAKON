@@ -45,3 +45,18 @@ def test_scan_results_recorded():
     s.save_scan("E3", R())
     rows = s._query("SELECT * FROM scan_results WHERE engagement='E3'")
     assert rows and rows[0]["findings"] == 2 and rows[0]["available"] == 1
+
+
+def test_history_roundtrip_and_stats():
+    s = Store(":memory:")
+    s.add_history("analyse", "TictacDrive.apk", severity="HIGH",
+                  technique="T1430", detail="deadbeef", count=5)
+    s.add_history("chasse", "P20 · Prefetch/Amcache", severity="MEDIUM", count=2)
+    s.add_history("analyse", "sample.bin", severity="HIGH")
+    rows = s.recent_history(10)
+    assert len(rows) == 3
+    assert rows[0]["title"] == "sample.bin"          # plus récent d'abord
+    assert rows[0]["ts"] and rows[0]["ts"][:4].isdigit()
+    st = s.history_stats()
+    assert st["total"] == 3
+    assert st["by_sev"]["HIGH"] == 2 and st["by_sev"]["MEDIUM"] == 1

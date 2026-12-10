@@ -36,8 +36,12 @@ CREATE TABLE IF NOT EXISTS alerts(
 CREATE TABLE IF NOT EXISTS scan_results(
   id INTEGER PRIMARY KEY AUTOINCREMENT, engagement TEXT, scanner TEXT,
   target TEXT, available INTEGER, findings INTEGER, note TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS history(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, kind TEXT, title TEXT,
+  severity TEXT, technique TEXT, detail TEXT, count INTEGER);
 CREATE INDEX IF NOT EXISTS idx_find_eng ON findings(engagement);
 CREATE INDEX IF NOT EXISTS idx_asset_eng ON assets(engagement);
+CREATE INDEX IF NOT EXISTS idx_hist_ts ON history(id DESC);
 """
 
 
@@ -127,6 +131,25 @@ class Store:
 
     def counts(self, engagement: str) -> dict:
         return self.load_graph(engagement).counts()
+
+    # --- historique des analyses ------------------------------------------
+    def add_history(self, kind: str, title: str, *, severity: str = "INFO",
+                    technique: str = "", detail: str = "", count: int = 0) -> None:
+        from datetime import UTC, datetime
+        self._exec(
+            "INSERT INTO history(ts,kind,title,severity,technique,detail,count) "
+            "VALUES(?,?,?,?,?,?,?)",
+            (datetime.now(UTC).isoformat(timespec="seconds"), kind, title[:160],
+             severity, technique, detail[:200], int(count or 0)))
+
+    def recent_history(self, n: int = 25) -> list[dict]:
+        return [dict(r) for r in self._query(
+            "SELECT * FROM history ORDER BY id DESC LIMIT ?", (n,))]
+
+    def history_stats(self) -> dict:
+        rows = self._query("SELECT severity, COUNT(*) c FROM history GROUP BY severity")
+        by = {r["severity"]: r["c"] for r in rows}
+        return {"total": sum(by.values()), "by_sev": by}
 
     # --- helpers -----------------------------------------------------------
     def _exec(self, sql: str, params=()) -> None:
