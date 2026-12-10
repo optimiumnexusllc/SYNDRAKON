@@ -387,6 +387,29 @@ def detect_export() -> dict:
     return {"files": deploy_bundle()}
 
 
+@app.post("/api/hunting/sentinel")
+def hunting_sentinel() -> dict:
+    """Chasse live : alertes récentes + couverture ATT&CK depuis SENTINEL."""
+    from collections import Counter
+
+    from .integrations.wazuh import WazuhClient, mitre_coverage, parse_alerts
+    cli = WazuhClient.from_config()
+    if not cli:
+        raise HTTPException(400, "SENTINEL-AGENTIC-SOC non configuré")
+    try:
+        alerts = parse_alerts(cli.fetch_alerts())
+    except Exception as e:
+        return {"available": False, "note": str(e)[:180]}
+    rc = Counter(a["rule"] for a in alerts if a["rule"])
+    _record("chasse", f"Chasse live SENTINEL — {len(alerts)} alerte(s)",
+            severity="HIGH" if alerts else "INFO", detail="alerts", count=len(alerts))
+    return {"available": True, "alerts": len(alerts),
+            "mitre": mitre_coverage(alerts)[:24],
+            "top_rules": [{"rule": r, "count": n} for r, n in rc.most_common(10)],
+            "recent": [{"rule": a["rule"], "level": a["level"], "mitre": a["mitre"],
+                        "agent": a["agent"], "ts": a["ts"]} for a in alerts[:15]]}
+
+
 class SigmaHuntReq(BaseModel):
     events: str = ""
     rules: str = ""
@@ -837,3 +860,27 @@ try:
         _ensure_autosync()
 except Exception:
     pass
+
+
+# Démarre les moteurs de référence locaux (DRAKE/AUGUR/WRAITH) au boot, pour que
+# tous les moteurs soient UP sans service séparé. Les adaptateurs par défaut
+# pointent vers 127.0.0.1 ; on ne lie les ports que si leur URL est locale.
+def _autostart_engines() -> None:
+    import os as _os
+    if _os.environ.get("SYNDRAKON_DB", "runs/console.db") == ":memory:":
+        return                                   # pas en test
+    if _os.environ.get("SYNDRAKON_NO_ENGINES") == "1":
+        return
+    local = all("127.0.0.1" in (_os.environ.get(v, "127.0.0.1") or "") or
+                "localhost" in (_os.environ.get(v, "127.0.0.1") or "")
+                for v in ("DRAKE_URL", "AUGUR_URL", "WRAITH_URL"))
+    if not local:
+        return                                   # URLs distantes : vrais moteurs
+    try:
+        from .engines.reference import serve_background
+        serve_background()
+    except Exception:
+        pass
+
+
+_autostart_engines()

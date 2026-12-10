@@ -158,7 +158,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
     <div class="loginErr" id="loginErr"></div>
     <div class="loginHint">Générez un jeton : <span class="mono">syndrakon token</span></div>
   </div>
-  <div class="loginFoot"><b id="loginVer">v0.53.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
+  <div class="loginFoot"><b id="loginVer">v0.54.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
 </div>
 
 <div class="app">
@@ -193,7 +193,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.53.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
+    <div class="foot"><b id="brandVer">v0.54.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
   </aside>
 
   <div class="main">
@@ -313,6 +313,12 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
 
       <!-- HUNTING -->
       <section class="page" id="hunting">
+        <div class="card" style="margin-bottom:16px"><div class="hd"><h3>Chasse live · SENTINEL-AGENTIC-SOC</h3><span class="tag">alertes + MITRE ATT&amp;CK</span></div>
+          <div class="bd">
+            <p class="muted" style="font-size:12px;margin-bottom:8px">Interroge en direct votre SOC SENTINEL : alertes récentes mappées ATT&amp;CK, règles les plus actives, couverture de techniques. (Configurez le connecteur sur la page SIEM.)</p>
+            <button class="btn pri" onclick="huntSentinel()">Interroger SENTINEL</button>
+            <div id="hsRes" class="mt"></div>
+          </div></div>
         <div class="row r2e" style="margin-bottom:16px">
           <div class="card"><div class="hd"><h3>Détection de beacon (RITA)</h3><span class="tag">régularité temporelle</span></div>
             <div class="bd">
@@ -856,6 +862,15 @@ async function wazuhSync(){_wzMsg('Synchronisation…');const r=await api('/api/
     +`<div class="wrap mt" style="display:flex;flex-wrap:wrap;gap:6px">${mi}</div>`
     +`<p class="muted mt" style="font-size:11.5px">Vulnérabilités visibles dans la page « Vulnérabilités » ; activité dans la Vue d'ensemble.</p>`);
   loadLive();}
+async function huntSentinel(){$('#hsRes').innerHTML='Interrogation de SENTINEL…';
+  const r=await api('/api/hunting/sentinel',{method:'POST'});
+  if(!r){$('#hsRes').innerHTML='<span class="err">Échec.</span>';return;}
+  if(!r.available){$('#hsRes').innerHTML=`<span class="err">SENTINEL injoignable : ${r.note||'erreur'}.</span>`;return;}
+  const mi=(r.mitre||[]).map(m=>`<span class="chip">${m.technique} ×${m.count}</span>`).join('')||'<span class="muted">aucune</span>';
+  const tr=(r.top_rules||[]).map(x=>`<tr><td>${(x.rule||'').replace(/</g,'&lt;')}</td><td class=mono>${x.count}</td></tr>`).join('');
+  $('#hsRes').innerHTML=`<p class="ok">${r.alerts} alerte(s) récentes · couverture ATT&CK :</p>`
+    +`<div class="wrap" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">${mi}</div>`
+    +(tr?`<p class="muted mt" style="font-size:12px">Règles les plus actives :</p><table class="tbl"><tbody>${tr}</tbody></table>`:'');}
 async function shLoadRules(){const r=await api('/api/detect/sigma/rules');if(r)$('#shRules').value=r.sigma;}
 async function sigmaHunt(){$('#shRes').innerHTML='Analyse…';
   const r=await api('/api/detect/sigma',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({events:$('#shEvents').value,rules:$('#shRules').value})});
