@@ -240,6 +240,8 @@ class WazuhConfigReq(BaseModel):
     password: str = ""
     indexer_user: str = ""
     indexer_password: str = ""
+    auto_sync: bool = False
+    interval_min: int = 15
 
 
 @app.get("/api/integrations/wazuh")
@@ -256,8 +258,11 @@ def wazuh_set(req: WazuhConfigReq) -> dict:
            "user": req.user.strip(), "indexer_user": req.indexer_user.strip(),
            # garde les anciens mots de passe si le champ est laissé vide
            "password": req.password or cur.get("password", ""),
-           "indexer_password": req.indexer_password or cur.get("indexer_password", "")}
+           "indexer_password": req.indexer_password or cur.get("indexer_password", ""),
+           "auto_sync": bool(req.auto_sync), "interval_min": max(1, int(req.interval_min))}
     save_config(cfg)
+    if cfg["auto_sync"]:
+        _ensure_autosync()
     return public_config()
 
 
@@ -270,8 +275,11 @@ def wazuh_test() -> dict:
     return cli.health()
 
 
-@app.post("/api/integrations/wazuh/sync")
-def wazuh_sync() -> dict:
+_SIEM_LABEL = "SENTINEL-AGENTIC-SOC"
+
+
+def _sentinel_sync_now() -> dict:
+    """Importe vulnérabilités + alertes depuis SENTINEL-AGENTIC-SOC (moteur Wazuh)."""
     from .graph.attack_surface import AttackSurfaceGraph
     from .integrations.wazuh import (
         WazuhClient,
@@ -283,14 +291,14 @@ def wazuh_sync() -> dict:
     from .safety.scope import Scope
     cli = WazuhClient.from_config()
     if not cli:
-        raise HTTPException(400, "Wazuh non configuré")
+        return {"available": False, "note": "SENTINEL non configuré"}
     try:
         vulns = parse_vulnerabilities(cli.fetch_vulnerabilities())
         alerts = parse_alerts(cli.fetch_alerts())
     except Exception as e:
         return {"available": False, "note": str(e)[:180]}
     findings = vulns_to_findings(vulns)
-    eng = "WAZUH"
+    eng = "SENTINEL"
     store.save_engagement(Scope(engagement_id=eng, allow=["*"]))
     g = AttackSurfaceGraph()
     for f in findings:
@@ -302,13 +310,84 @@ def wazuh_sync() -> dict:
         sevc[f.severity.name] = sevc.get(f.severity.name, 0) + 1
     top_sev = ("CRITICAL" if sevc.get("CRITICAL") else "HIGH" if sevc.get("HIGH")
                else "MEDIUM" if findings else "INFO")
-    _record("vulnérabilités", f"Import Wazuh — {len(findings)} vulnérabilité(s)",
-            severity=top_sev, detail="wazuh-states-vulnerabilities", count=len(findings))
+    _record("vulnérabilités", f"Import {_SIEM_LABEL} — {len(findings)} vulnérabilité(s)",
+            severity=top_sev, detail="states-vulnerabilities", count=len(findings))
     if alerts:
-        _record("siem", f"Import Wazuh — {len(alerts)} alerte(s) ATT&CK",
-                severity="HIGH", detail="wazuh-alerts", count=len(alerts))
+        _record("siem", f"Import {_SIEM_LABEL} — {len(alerts)} alerte(s) ATT&CK",
+                severity="HIGH", detail="alerts", count=len(alerts))
     return {"available": True, "vulnerabilities": len(findings), "alerts": len(alerts),
             "mitre": mitre_coverage(alerts)[:20], "severity": sevc}
+
+
+_AUTOSYNC = {"thread": None, "last": 0.0}
+
+
+def _autosync_loop() -> None:
+    import time
+
+    from .integrations.wazuh import load_config
+    while True:
+        try:
+            c = load_config()
+            if c.get("auto_sync") and c.get("api_url"):
+                iv = max(1, int(c.get("interval_min", 15))) * 60
+                if time.time() - _AUTOSYNC["last"] >= iv:
+                    _sentinel_sync_now()
+                    _AUTOSYNC["last"] = time.time()
+        except Exception:
+            pass
+        time.sleep(30)
+
+
+def _ensure_autosync() -> None:
+    import threading
+    if _AUTOSYNC["thread"] is None:
+        t = threading.Thread(target=_autosync_loop, daemon=True)
+        t.start()
+        _AUTOSYNC["thread"] = t
+
+
+@app.post("/api/integrations/wazuh/sync")
+def wazuh_sync() -> dict:
+    res = _sentinel_sync_now()
+    if not res.get("available") and res.get("note") == "SENTINEL non configuré":
+        raise HTTPException(400, "SENTINEL-AGENTIC-SOC non configuré")
+    return res
+
+
+class SigmaHuntReq(BaseModel):
+    events: str = ""
+    rules: str = ""
+
+
+class SigmaConvertReq(BaseModel):
+    sigma: str = ""
+    target: str = "opensearch"
+
+
+@app.get("/api/detect/sigma/rules")
+def detect_sigma_rules() -> dict:
+    from .defense.ruleset import all_sigma
+    return {"sigma": all_sigma()}
+
+
+@app.post("/api/detect/sigma")
+def detect_sigma(req: SigmaHuntReq) -> dict:
+    from .defense.ruleset import all_sigma
+    from .detection_tools import run_hunt
+    res = run_hunt(req.events, req.rules.strip() or all_sigma())
+    if res["alerts"]:
+        order = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1, "INFO": 0}
+        top = max((a["level"] for a in res["alerts"]), key=lambda s: order.get(s, 0))
+        _record("chasse", f"Chasse Sigma hors-ligne — {len(res['alerts'])} alerte(s)",
+                severity=top, detail="sigma-offline", count=len(res["alerts"]))
+    return res
+
+
+@app.post("/api/detect/sigma/convert")
+def detect_convert(req: SigmaConvertReq) -> dict:
+    from .detection_tools import sigma_convert
+    return {"results": sigma_convert(req.sigma, req.target)}
 
 
 @app.get("/api/graph")
@@ -716,3 +795,13 @@ def _safe(fn) -> bool:
         return bool(fn())
     except Exception:
         return False
+
+
+# Reprise de la synchronisation automatique SENTINEL-AGENTIC-SOC au démarrage
+try:
+    from .integrations.wazuh import load_config as _lc
+
+    if _lc().get("auto_sync") and _lc().get("api_url"):
+        _ensure_autosync()
+except Exception:
+    pass

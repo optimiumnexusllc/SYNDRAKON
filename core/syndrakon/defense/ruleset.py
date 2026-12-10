@@ -355,6 +355,11 @@ RULES: dict[str, dict] = {
 }
 
 
+def all_sigma() -> str:
+    """Toutes les règles Sigma de production, concaténées en YAML multi-doc."""
+    return "\n---\n".join(r["sigma"] for r in RULES.values())
+
+
 def rules_for(techniques: list[str]) -> list[dict]:
     """Retourne les règles de production (Sigma + YARA) pour des techniques données.
 

@@ -38,7 +38,7 @@ def test_vulns_to_findings_maps_severity_and_skips_without_cve():
     f = wazuh.vulns_to_findings(wazuh.parse_vulnerabilities(_VULN_RESP))
     assert len(f) == 2                               # la ligne sans CVE est écartée
     assert f[0].severity.name == "CRITICAL" and f[0].cvss == 10.0
-    assert f[0].cwe == "CVE-2024-3094" and f[0].source == "WAZUH"
+    assert f[0].cwe == "CVE-2024-3094" and f[0].source == "SENTINEL"
     assert f[1].severity.name == "MEDIUM"
 
 

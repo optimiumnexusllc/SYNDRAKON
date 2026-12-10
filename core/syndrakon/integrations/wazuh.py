@@ -66,6 +66,8 @@ def public_config() -> dict:
     c = load_config()
     return {"api_url": c.get("api_url", ""), "indexer_url": c.get("indexer_url", ""),
             "user": c.get("user", ""), "indexer_user": c.get("indexer_user", ""),
+            "auto_sync": bool(c.get("auto_sync", False)),
+            "interval_min": int(c.get("interval_min", 15)),
             "configured": bool(c.get("api_url"))}
 
 
@@ -214,6 +216,6 @@ def vulns_to_findings(vulns: list[dict]) -> list[Finding]:
         findings.append(Finding(
             title=f"{v['cve']} — {pkg}" if pkg else v["cve"],
             severity=sev, target=v.get("agent", "") or "endpoint",
-            source="WAZUH", status=FindingStatus.OPEN, cvss=cvss, cwe=v["cve"],
+            source="SENTINEL", status=FindingStatus.OPEN, cvss=cvss, cwe=v["cve"],
             evidence=f"Paquet affecté : {pkg}" if pkg else ""))
     return findings

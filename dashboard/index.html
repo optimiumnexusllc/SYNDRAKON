@@ -158,7 +158,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
     <div class="loginErr" id="loginErr"></div>
     <div class="loginHint">Générez un jeton : <span class="mono">syndrakon token</span></div>
   </div>
-  <div class="loginFoot"><b id="loginVer">v0.51.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
+  <div class="loginFoot"><b id="loginVer">v0.52.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
 </div>
 
 <div class="app">
@@ -193,7 +193,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.51.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
+    <div class="foot"><b id="brandVer">v0.52.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
   </aside>
 
   <div class="main">
@@ -339,9 +339,9 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
 
       <!-- SIEM -->
       <section class="page" id="siem">
-        <div class="card" style="margin-bottom:16px"><div class="hd"><h3>Connecteur Wazuh</h3><span class="tag" id="wzState">non configuré</span></div>
+        <div class="card" style="margin-bottom:16px"><div class="hd"><h3>Connecteur SENTINEL-AGENTIC-SOC</h3><span class="tag" id="wzState">non configuré</span></div>
           <div class="bd">
-            <p class="muted" style="font-size:12px;margin-bottom:10px">SIEM, gestion des vulnérabilités et threat intelligence (MITRE ATT&amp;CK) de votre Wazuh. Les identifiants restent stockés localement sur l'hôte SYNDRAKON.</p>
+            <p class="muted" style="font-size:12px;margin-bottom:10px">SIEM, gestion des vulnérabilités et threat intelligence (MITRE ATT&amp;CK) de votre plateforme SENTINEL-AGENTIC-SOC. Les identifiants restent stockés localement sur l'hôte SYNDRAKON.</p>
             <div class="row r2e">
               <div class="field"><label>API manager (55000)</label><input id="wzApi" placeholder="https://192.168.1.10:55000"></div>
               <div class="field"><label>Indexer / OpenSearch (9200)</label><input id="wzIdx" placeholder="https://192.168.1.10:9200"></div>
@@ -354,12 +354,33 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
               <div class="field"><label>Utilisateur Indexer</label><input id="wzIUser" placeholder="admin"></div>
               <div class="field"><label>Mot de passe Indexer</label><input id="wzIPass" type="password" placeholder="•••••• (vide = inchangé)"></div>
             </div>
+            <div class="flex" style="margin-top:8px;align-items:center">
+              <label class="muted" style="font-size:12px;display:flex;align-items:center;gap:6px"><input type="checkbox" id="wzAuto" style="width:auto"> Synchronisation automatique</label>
+              <input id="wzItv" type="number" min="1" value="15" style="width:80px" title="intervalle (minutes)"><span class="muted" style="font-size:12px">min</span>
+            </div>
             <div class="flex" style="margin-top:8px">
               <button class="btn" onclick="wazuhSave()">Enregistrer</button>
               <button class="btn" onclick="wazuhTest()">Tester la connexion</button>
-              <button class="btn pri" onclick="wazuhSync()">Synchroniser</button>
+              <button class="btn pri" onclick="wazuhSync()">Synchroniser maintenant</button>
             </div>
             <div id="wzRes" class="mt"></div>
+          </div></div>
+        <div class="card" style="margin-bottom:16px"><div class="hd"><h3>Chasse Sigma hors-ligne</h3><span class="tag">Chainsaw intégré</span></div>
+          <div class="bd">
+            <p class="muted" style="font-size:12px;margin-bottom:8px">Appliquez des règles Sigma à des journaux (JSONL Sysmon/EVTX ou CSV) directement, sans SIEM. Laissez les règles vides pour utiliser toutes les règles de production.</p>
+            <div class="field"><label>Journaux (JSONL ou CSV)</label><textarea id="shEvents" rows="5" placeholder='{"Image":"...powershell.exe","CommandLine":"-enc ...","ParentImage":"...winword.exe"}'></textarea></div>
+            <div class="field"><label>Règles Sigma <a href="#" onclick="shLoadRules();return false" style="font-size:11px">(charger les règles de production)</a></label><textarea id="shRules" rows="4" placeholder="vide = toutes les règles de production SYNDRAKON"></textarea></div>
+            <button class="btn pri" onclick="sigmaHunt()">Lancer la chasse</button>
+            <div id="shRes" class="mt"></div>
+          </div></div>
+        <div class="card" style="margin-bottom:16px"><div class="hd"><h3>Convertir une règle Sigma → requête SIEM</h3><span class="tag">détection-as-code</span></div>
+          <div class="bd">
+            <div class="field"><label>Règle Sigma</label><textarea id="cvSigma" rows="6" placeholder="title: ...&#10;detection:&#10;  selection: ...&#10;  condition: selection"></textarea></div>
+            <div class="flex">
+              <select id="cvTarget" class="input"><option value="opensearch">OpenSearch / SENTINEL-AGENTIC-SOC</option><option value="elastic">Elastic (Lucene)</option><option value="splunk">Splunk (SPL)</option></select>
+              <button class="btn pri" onclick="sigmaConvert()">Convertir</button>
+            </div>
+            <div id="cvRes" class="mt"></div>
           </div></div>
         <div class="card" style="margin-bottom:16px"><div class="hd"><h3>Recherche SIEM</h3><span class="tag">source= field=</span></div>
           <div class="bd"><div class="flex"><input id="q" placeholder="source=web url=admin" value="source=web"><button class="btn pri" onclick="runSearch()">Rechercher</button></div>
@@ -809,14 +830,15 @@ function huntActions(n){return `<div class="wrap mt"><button class="btn" onclick
 const EV=[{src:'1.1.1.1',url:'/login'},{src:'1.1.1.1',url:'/admin'},{src:'1.1.1.1',url:'/login'},{src:'2.2.2.2',url:'/home'}];
 async function wazuhLoad(){const c=await api('/api/integrations/wazuh');if(!c)return;
   $('#wzApi').value=c.api_url||'';$('#wzIdx').value=c.indexer_url||'';$('#wzUser').value=c.user||'';$('#wzIUser').value=c.indexer_user||'';
-  $('#wzState').textContent=c.configured?'configuré':'non configuré';}
-function _wzBody(){return{api_url:$('#wzApi').value,indexer_url:$('#wzIdx').value,user:$('#wzUser').value,password:$('#wzPass').value,indexer_user:$('#wzIUser').value,indexer_password:$('#wzIPass').value};}
+  $('#wzAuto').checked=!!c.auto_sync;$('#wzItv').value=c.interval_min||15;
+  $('#wzState').textContent=c.configured?(c.auto_sync?'auto · '+(c.interval_min||15)+'min':'configuré'):'non configuré';}
+function _wzBody(){return{api_url:$('#wzApi').value,indexer_url:$('#wzIdx').value,user:$('#wzUser').value,password:$('#wzPass').value,indexer_user:$('#wzIUser').value,indexer_password:$('#wzIPass').value,auto_sync:$('#wzAuto').checked,interval_min:parseInt($('#wzItv').value||'15',10)};}
 function _wzMsg(h){$('#wzRes').innerHTML=h;}
 async function wazuhSave(){const r=await api('/api/integrations/wazuh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(_wzBody())});
   if(r){$('#wzPass').value='';$('#wzIPass').value='';$('#wzState').textContent=r.configured?'configuré':'non configuré';_wzMsg('<span class="ok">Configuration enregistrée.</span>');}}
 async function wazuhTest(){_wzMsg('Test en cours…');const r=await api('/api/integrations/wazuh/test',{method:'POST'});
   if(!r){_wzMsg('<span class="err">Échec de l\'appel.</span>');return;}
-  _wzMsg(r.available?`<span class="ok">Connecté — ${r.api||'Wazuh API'}.</span>`:`<span class="err">Injoignable : ${r.note||'erreur'}.</span>`);}
+  _wzMsg(r.available?`<span class="ok">Connecté à SENTINEL-AGENTIC-SOC.</span>`:`<span class="err">Injoignable : ${r.note||'erreur'}.</span>`);}
 async function wazuhSync(){_wzMsg('Synchronisation…');const r=await api('/api/integrations/wazuh/sync',{method:'POST'});
   if(!r){_wzMsg('<span class="err">Échec de la synchronisation.</span>');return;}
   if(!r.available){_wzMsg(`<span class="err">Indexer injoignable : ${r.note||'erreur'}.</span>`);return;}
@@ -825,6 +847,21 @@ async function wazuhSync(){_wzMsg('Synchronisation…');const r=await api('/api/
     +`<div class="wrap mt" style="display:flex;flex-wrap:wrap;gap:6px">${mi}</div>`
     +`<p class="muted mt" style="font-size:11.5px">Vulnérabilités visibles dans la page « Vulnérabilités » ; activité dans la Vue d'ensemble.</p>`);
   loadLive();}
+async function shLoadRules(){const r=await api('/api/detect/sigma/rules');if(r)$('#shRules').value=r.sigma;}
+async function sigmaHunt(){$('#shRes').innerHTML='Analyse…';
+  const r=await api('/api/detect/sigma',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({events:$('#shEvents').value,rules:$('#shRules').value})});
+  if(!r){$('#shRes').innerHTML='<span class="err">Échec.</span>';return;}
+  if(!r.alerts.length){$('#shRes').innerHTML=`<span class="muted">${r.events} événement(s) analysé(s) — aucune détection.</span>`;return;}
+  const cls={CRITICAL:'sc',HIGH:'sh',MEDIUM:'sm',LOW:'sl',INFO:'si'};
+  const rows=r.alerts.map(a=>`<tr><td><span class="sev ${cls[a.level]||''}">${a.level.slice(0,4)}</span></td><td>${a.rule}</td><td class=mono>${a.technique||'—'}</td><td class=mono style="font-size:11px">${(a.match||'').replace(/</g,'&lt;')}</td></tr>`).join('');
+  $('#shRes').innerHTML=`<p class="ok">${r.alerts.length} détection(s) sur ${r.events} événement(s) :</p><table class="tbl"><thead><tr><th>Sév.</th><th>Règle</th><th>ATT&CK</th><th>Correspondance</th></tr></thead><tbody>${rows}</tbody></table>`;}
+async function sigmaConvert(){$('#cvRes').innerHTML='Conversion…';
+  const r=await api('/api/detect/sigma/convert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sigma:$('#cvSigma').value,target:$('#cvTarget').value})});
+  if(!r||!r.results){$('#cvRes').innerHTML='<span class="err">Échec.</span>';return;}
+  if(!r.results.length){$('#cvRes').innerHTML='<span class="muted">Aucune règle valide détectée.</span>';return;}
+  $('#cvRes').innerHTML=r.results.map(x=>`<div class="mt"><b>${x.title}</b> <span class="muted mono" style="font-size:11px">[${x.backend}]</span>`
+    +`<pre class="code">${(x.query||'').replace(/</g,'&lt;')}</pre>`
+    +(x.note?`<p class="warn" style="font-size:11.5px">${x.note}</p>`:'')+`</div>`).join('');}
 async function runSearch(){const q=$('#q').value;let rows;
   if(SERVED){const body={events:EV.map(e=>({source:'web',src_ip:e.src,url:e.url})),query:q};
     const r=await api('/api/siem/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
