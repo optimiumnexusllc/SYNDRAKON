@@ -449,7 +449,7 @@ def labs_report(n: int, req: LabRunReq, format: str = "html") -> Response:
     wf = lab_workflow(n, params=req.params)
     if isinstance(wf, dict) and wf.get("error"):
         wf = None
-    html = reporting_docs.lab_report_html(lab, res, wf)
+    html = reporting_docs.report_for(lab, res, wf)
     return _report_response(html, format, f"syndrakon-procedure-{n:02d}")
 
 

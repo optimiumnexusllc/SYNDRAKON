@@ -584,7 +584,7 @@ def build_lab_case(n: int, params: dict | None = None, root: str | None = None):
     wf = lab_workflow(n, params, root)
     if isinstance(wf, dict) and wf.get("error"):
         wf = None
-    report = reporting_docs.lab_report_html(lab, res, wf)
+    report = reporting_docs.report_for(lab, res, wf)
     ts = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:

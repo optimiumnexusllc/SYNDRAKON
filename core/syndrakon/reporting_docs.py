@@ -686,3 +686,193 @@ def _dynamic_section_html(dyn: dict | None) -> str:
   <h3>Signatures sandbox</h3>
   <table><thead><tr><th>Signature</th><th>Sévérité</th><th>ATT&CK</th></tr></thead>
    <tbody>{sigs or '<tr><td colspan=3 class=muted>Aucune signature.</td></tr>'}</tbody></table></section>"""
+
+
+# --------------------------------------------------------------------------- #
+#  Rapport de chasse (Threat Hunting) — aligné PEAK / TaHiTI / MITRE ATT&CK    #
+# --------------------------------------------------------------------------- #
+_HUNT_KINDS = ("defense", "beacons", "siem")
+_SEV_RANK = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1, "INFO": 0}
+_TACTIC = {
+    "T1036": "Defense Evasion", "T1204": "Execution", "T1057": "Discovery",
+    "T1547": "Persistence", "T1543": "Persistence", "T1053": "Persistence",
+    "T1546": "Persistence", "T1098": "Persistence", "T1136": "Persistence",
+    "T1548": "Privilege Escalation", "T1110": "Credential Access", "T1003": "Credential Access",
+    "T1552": "Credential Access", "T1071": "Command and Control", "T1572": "Command and Control",
+    "T1059": "Execution", "T1055": "Defense Evasion", "T1562": "Defense Evasion",
+    "T1070": "Defense Evasion", "T1021": "Lateral Movement", "T1046": "Discovery", "T1082": "Discovery",
+}
+
+
+def _tactic_for(tech: str) -> str:
+    return _TACTIC.get((tech or "").split(".")[0], "—")
+
+
+def _hunt_findings(res: dict) -> list[tuple]:
+    """Normalise les résultats d'une chasse en (sévérité, titre, technique, détail)."""
+    k = res.get("kind")
+    if res.get("findings") is not None:
+        return [(f.get("severity", "INFO"), f.get("title", ""), f.get("technique", ""),
+                 f.get("detail", "") or "") for f in res["findings"]]
+    if k == "beacons":
+        out = []
+        for b in res.get("rows", []):
+            beac = b.get("is_beacon")
+            out.append(("HIGH" if beac else "LOW",
+                        ("Balise C2 probable : " if beac else "Flux périodique : ") + str(b.get("dst", "")),
+                        "T1071.001",
+                        f"intervalle={b.get('interval_s')}s · gigue={b.get('jitter')} · score={b.get('score')}"))
+        return out
+    if k == "siem":
+        s = res.get("siem") or {}
+        return [("INFO", "Événements correspondant à la recherche", "",
+                 f"{s.get('count', 0)} résultat(s)")]
+    return []
+
+
+def _hunt_metrics(findings: list[tuple]) -> dict:
+    by_sev = {s: 0 for s in _SEV_RANK}
+    techs: dict[str, int] = {}
+    for sev, _t, tech, _d in findings:
+        by_sev[sev] = by_sev.get(sev, 0) + 1
+        if tech:
+            techs[tech] = techs.get(tech, 0) + 1
+    return {"total": len(findings), "by_sev": by_sev, "techniques": techs}
+
+
+def _hunt_exec_summary(lab: dict, findings: list[tuple], m: dict) -> str:
+    crit = m["by_sev"].get("CRITICAL", 0) + m["by_sev"].get("HIGH", 0)
+    verdict = ("Aucune anomalie significative." if not findings else
+               (f"{crit} détection(s) à sévérité élevée ou critique" if crit else
+                f"{m['total']} signal(s) de faible sévérité") + " sur le périmètre de la chasse.")
+    top = sorted(findings, key=lambda f: -_SEV_RANK.get(f[0], 0))[:3]
+    bullets = "".join(f"<li><span class='sev {s.lower()}'>{s}</span> {_esc(t)} "
+                      f"<span class=muted>({_esc(tech) or '—'})</span></li>" for s, t, tech, _ in top)
+    ntac = len({_tactic_for(t) for t in m["techniques"]} - {"—"})
+    return (f"<p>{_esc(verdict)} La chasse couvre <b>{len(m['techniques'])} technique(s)</b> "
+            f"ATT&CK sur <b>{ntac} tactique(s)</b>.</p>"
+            + (f"<p class=muted>Signaux prioritaires :</p><ul>{bullets}</ul>" if bullets else ""))
+
+
+def _hunt_metrics_html(m: dict) -> str:
+    cells = ""
+    for s in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"):
+        cells += (f"<td style='text-align:center'><span class='sev {s.lower()}'>{s}</span>"
+                  f"<div style='font-size:20px;font-weight:700;margin-top:4px'>{m['by_sev'].get(s, 0)}</div></td>")
+    return (f"<table><thead><tr><th>Critique</th><th>Élevée</th><th>Moyenne</th><th>Faible</th>"
+            f"<th>Info</th></tr></thead><tbody><tr>{cells}</tr></tbody></table>"
+            f"<p class=muted>Total : {m['total']} détection(s).</p>")
+
+
+def _hunt_attack_html(m: dict) -> str:
+    if not m["techniques"]:
+        return "<p class=muted>Aucune technique ATT&CK rattachée.</p>"
+    rows = "".join(
+        f"<tr><td>{_esc(_tactic_for(t))}</td><td class=mono>{_esc(t)}</td>"
+        f"<td style='text-align:center'>{c}</td></tr>"
+        for t, c in sorted(m["techniques"].items(), key=lambda x: _tactic_for(x[0])))
+    return (f"<table><thead><tr><th>Tactique</th><th>Technique</th><th>Occurrences</th>"
+            f"</tr></thead><tbody>{rows}</tbody></table>")
+
+
+def _hunt_methodology_html() -> str:
+    peak = [("Prepare (Préparer)", "Hypothèse, périmètre, sources de données identifiés"),
+            ("Execute (Exécuter)", "Chasse menée sur la télémétrie (SYNDRAKON)"),
+            ("Act (Agir & capitaliser)", "Qualification, cartographie ATT&CK, détections durables")]
+    tahiti = [("Initiate", "Déclencheur : renseignement / hypothèse / TTP"),
+              ("Hunt", "Investigation guidée par ATT&CK et les IOC/TTP"),
+              ("Finalize", "Rapport, détections, leçons & prochaines hypothèses")]
+    def t(title, rows):
+        body = "".join(f"<tr><td><b>{_esc(a)}</b></td><td>{_esc(b)}</td></tr>" for a, b in rows)
+        return (f"<h3>{title}</h3><table><thead><tr><th>Phase</th><th>Contenu</th></tr></thead>"
+                f"<tbody>{body}</tbody></table>")
+    return t("Cadre PEAK", peak) + t("Méthodologie TaHiTI", tahiti)
+
+
+def _hunt_sigma_html(findings: list[tuple]) -> str:
+    seen, rules = set(), []
+    for sev, title, tech, detail in findings:
+        root = (tech or "").split(".")[0]
+        if not root or root in seen:
+            continue
+        seen.add(root)
+        kw = (detail.split()[0] if detail else title.split(":")[0]).strip()[:48] or title[:32]
+        rules.append("\n".join([
+            f"title: Détection candidate — {title[:60]}",
+            f"logsource: {{category: {('process_creation' if root in ('T1036','T1204','T1057','T1055','T1059') else 'generic')}}}",
+            "detection:",
+            "  selection:",
+            f"    message|contains: '{kw}'",
+            "  condition: selection",
+            f"level: {sev.lower()}",
+            f"tags: [attack.{root.lower()}]"]))
+        if len(rules) >= 4:
+            break
+    if not rules:
+        return "<p class=muted>Aucune détection candidate générée.</p>"
+    return ("<p class=muted>Règles Sigma candidates, à affiner et à tester avant mise en production :</p>"
+            "<pre>" + _esc("\n\n".join(rules)) + "</pre>")
+
+
+def _hunt_reco_html(m: dict) -> str:
+    recs = []
+    if m["by_sev"].get("CRITICAL") or m["by_sev"].get("HIGH"):
+        recs.append(("P1 — Immédiat", "Isoler les hôtes/comptes concernés, collecter les artefacts (Module 1) "
+                     "et lancer la réponse à incident (NIST SP 800-61)."))
+    if m["techniques"]:
+        recs.append(("P2 — Court terme", "Déployer les détections candidates (Sigma) dans le SIEM et "
+                     "vérifier la couverture ATT&CK sur l'ensemble de la flotte (chasse à l'échelle)."))
+    recs.append(("P3 — Durable", "Capitaliser : baseline des artefacts légitimes, règles versionnées, "
+                 "et planification de la chasse en continu."))
+    body = "".join(f"<tr><td><b>{_esc(p)}</b></td><td>{_esc(a)}</td></tr>" for p, a in recs)
+    return f"<table><thead><tr><th>Priorité</th><th>Action</th></tr></thead><tbody>{body}</tbody></table>"
+
+
+def hunt_report_html(lab: dict, res: dict, wf: dict | None = None, *, brand=None) -> str:
+    """Rapport de chasse détaillé, aligné PEAK / TaHiTI / MITRE ATT&CK / Pyramid of Pain."""
+    import uuid
+    from datetime import UTC, datetime
+    n = lab["n"]
+    findings = _hunt_findings(res)
+    m = _hunt_metrics(findings)
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+    meta = (f"<div class=kv>"
+            f"<div>Référence</div><div class=mono>HUNT-{uuid.uuid4().hex[:10].upper()}</div>"
+            f"<div>Procédure</div><div>{n:02d} — {_esc(lab.get('title', ''))}</div>"
+            f"<div>Domaine</div><div>{_esc(lab.get('domain', ''))} · {_esc(lab.get('module', ''))}</div>"
+            f"<div>Source de données</div><div class=mono>{_esc(res.get('input', '—'))}</div>"
+            f"<div>Généré le</div><div>{now}</div>"
+            f"<div>Classification</div><div>TLP:AMBER — diffusion restreinte</div></div>")
+    hypo = (f"<div class=box><b>Hypothèse de chasse.</b> {_esc(lab.get('learn', ''))}<br>"
+            f"<span class=muted>{_esc(lab.get('objective', ''))}</span></div>")
+    pyramid = ("<div class=box>Les signaux comportementaux (TTP) de cette chasse se situent en haut "
+               "de la <b>Pyramid of Pain</b> : ils imposent à l'adversaire un coût de contournement élevé, "
+               "bien supérieur à un simple changement d'IP ou de hash.</div>")
+    fp = ("<p class=muted>Toute détection doit être confrontée à une baseline de l'état normal. "
+          "Certains signaux (outils légitimes, services d'administration, trafic de mise à jour) "
+          "sont des faux positifs attendus : les exclure explicitement avant de conclure.</p>")
+    body = ("<h2>1. Résumé exécutif</h2>" + _hunt_exec_summary(lab, findings, m)
+            + "<h2>2. Métadonnées de la chasse</h2>" + meta
+            + "<h2>3. Méthodologie</h2>" + _hunt_methodology_html()
+            + "<h2>4. Hypothèse &amp; périmètre</h2>" + hypo
+            + "<h2>5. Résultats de la chasse</h2>" + _lab_results_html(lab.get("kind", ""), res)
+            + "<h2>6. Couverture MITRE ATT&CK</h2>" + _hunt_attack_html(m)
+            + "<h2>7. Métriques</h2>" + _hunt_metrics_html(m)
+            + "<h2>8. Pyramid of Pain</h2>" + pyramid
+            + "<h2>9. Faux positifs &amp; réglage</h2>" + fp
+            + "<h2>10. Détections candidates (détection-as-code)</h2>" + _hunt_sigma_html(findings)
+            + "<h2>11. Recommandations priorisées</h2>" + _hunt_reco_html(m)
+            + "<h2>12. Leçons &amp; prochaines hypothèses</h2>"
+            + "<ul><li>Documenter les faux positifs écartés pour affiner la prochaine itération.</li>"
+            + "<li>Étendre la chasse aux hôtes voisins et aux sources de données corrélées.</li>"
+            + "<li>Convertir les détections candidates validées en règles de production versionnées.</li></ul>")
+    return _shell(title=f"Rapport de chasse — Procédure {n:02d}",
+                  subtitle=f"Threat Hunting · {_esc(lab.get('module', ''))} · {len(findings)} détection(s)",
+                  kind_label="Rapport de chasse (Threat Hunting)", body=body, brand=brand)
+
+
+def report_for(lab: dict, res: dict, wf: dict | None = None, *, brand=None) -> str:
+    """Choisit le bon rapport : chasse détaillée pour le Threat Hunting, générique sinon."""
+    if lab.get("kind") in _HUNT_KINDS:
+        return hunt_report_html(lab, res, wf, brand=brand)
+    return lab_report_html(lab, res, wf, brand=brand)
