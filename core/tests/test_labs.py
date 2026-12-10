@@ -63,3 +63,23 @@ def test_run_lab_returns_command_and_steps():
     from syndrakon.labs import run_lab
     r = run_lab(32, {"target": "10.0.0.0/24", "scanner": "nmap"})
     assert r["steps"] and r["command"]
+
+
+def test_run_lab_p24_sigma_detects(tmp_path):
+    """Procédure 24 : Sigma/Chainsaw détecte le PowerShell encodé lancé par Word."""
+    import base64 as _b64
+
+    from syndrakon.labs import run_lab
+    events = (
+        '{"EventID":1,"Image":"C:\\\\Windows\\\\System32\\\\WindowsPowerShell'
+        '\\\\v1.0\\\\powershell.exe","CommandLine":"powershell -nop -w hidden '
+        '-enc SQBFAFgA","ParentImage":"winword.exe"}\n'
+        '{"EventID":1,"Image":"C:\\\\Windows\\\\System32\\\\cmd.exe",'
+        '"CommandLine":"cmd /c whoami","ParentImage":"explorer.exe"}\n'
+    )
+    r = run_lab(24, params={"upload_b64": _b64.b64encode(events.encode()).decode()})
+    f = r["findings"]
+    assert f, "P24 ne doit pas renvoyer 0 détection"
+    titles = " ".join(x["title"] for x in f)
+    assert "PowerShell" in titles
+    assert any(x["technique"] == "T1059.001" for x in f)

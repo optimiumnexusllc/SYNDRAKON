@@ -299,6 +299,35 @@ def _empire_events(text: str) -> list[dict]:
 # --------------------------------------------------------------------------- #
 #  Exécution réelle d'un lab (paramétrable)                                    #
 # --------------------------------------------------------------------------- #
+# Règles Sigma par défaut de la Procédure 24 (chasse par ligne de commande).
+_SIGMA_P24 = """
+title: PowerShell encodé lancé par Word (macro malveillante)
+level: high
+tags: [attack.t1059.001]
+detection:
+  selection:
+    ParentImage: winword
+    CommandLine: -enc
+  condition: selection
+---
+title: Fenêtre PowerShell masquée
+level: medium
+tags: [attack.t1059.001]
+detection:
+  selection:
+    CommandLine: -w hidden
+  condition: selection
+---
+title: Exécution depuis un répertoire temporaire
+level: high
+tags: [attack.t1059]
+detection:
+  selection:
+    Image: \\Temp\\
+  condition: selection
+"""
+
+
 def run_lab(n: int, params: dict | None = None, root: str | None = None) -> dict:
     """Exécute RÉELLEMENT le test du lab avec les paramètres fournis."""
     import base64
@@ -418,6 +447,28 @@ def run_lab(n: int, params: dict | None = None, root: str | None = None) -> dict
         elif n == 22:                                 # Linux system hunt
             from .defense.hunting import hunt_linux
             findings = hunt_linux(_linux_events(_csv_rows(text)))
+        elif n == 24:                                 # Sigma/Chainsaw sur events Sysmon
+            import json as _json
+
+            from .defense.hunting import hunt_sigma
+            from .defense.models import Event
+            evs = []
+            for line in text.splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    evs.append(Event(source="sysmon", fields=_json.loads(line)))
+                except Exception:
+                    continue
+            idx = {e.id: e.fields for e in evs}
+            alerts = hunt_sigma(evs, params.get("sigma") or _SIGMA_P24)
+            out["findings"] = [{"title": a.title, "severity": _sev(a.severity),
+                                "technique": a.technique,
+                                "detail": (idx.get(a.event_id) or {}).get("CommandLine")
+                                or (idx.get(a.event_id) or {}).get("Image") or ""}
+                               for a in alerts]
+            return out
         elif n == 26:                                 # Empire C2 motifs
             from .defense.hunting import hunt_empire
             findings = hunt_empire(_empire_events(text))

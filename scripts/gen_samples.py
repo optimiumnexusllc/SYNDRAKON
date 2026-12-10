@@ -91,7 +91,8 @@ w(f"{d}/proc23/auth.log", "\n".join(
     "Jan 10 10:00:%02d host sshd[%d]: Failed password for root from 10.10.20.9 port %d ssh2" % (s, 2000 + s, 40000 + s)
     for s in range(1, 21)) + "\n")
 w(f"{d}/proc24/events.jsonl",
-  '{"EventID":4688,"Image":"powershell.exe","CommandLine":"-enc <b64>","Parent":"winword.exe"}\n')
+  '{"EventID":1,"Image":"C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe",'
+  '"CommandLine":"powershell -nop -w hidden -enc SQBFAFgA","ParentImage":"winword.exe"}\n')
 conns = '{"connections":[\n' + ",\n".join(
     '  {"src":"10.0.0.5","dst":"c2.evil.local","ts":%d,"bytes":512}' % (i * 60) for i in range(8)) + "\n]}\n"
 w(f"{d}/proc25/connexions.json", conns)
