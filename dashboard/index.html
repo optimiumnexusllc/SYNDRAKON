@@ -158,7 +158,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
     <div class="loginErr" id="loginErr"></div>
     <div class="loginHint">Générez un jeton : <span class="mono">syndrakon token</span></div>
   </div>
-  <div class="loginFoot"><b id="loginVer">v0.49.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
+  <div class="loginFoot"><b id="loginVer">v0.50.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
 </div>
 
 <div class="app">
@@ -193,7 +193,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.49.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
+    <div class="foot"><b id="brandVer">v0.50.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
   </aside>
 
   <div class="main">
@@ -339,6 +339,24 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
 
       <!-- SIEM -->
       <section class="page" id="siem">
+        <div class="card" style="margin-bottom:16px"><div class="hd"><h3>Connecteur Wazuh</h3><span class="tag" id="wzState">non configuré</span></div>
+          <div class="bd">
+            <p class="muted" style="font-size:12px;margin-bottom:10px">SIEM, gestion des vulnérabilités et threat intelligence (MITRE ATT&amp;CK) de votre Wazuh. Les identifiants restent stockés localement sur l'hôte SYNDRAKON.</p>
+            <div class="row r2e">
+              <div class="field"><label>API manager (55000)</label><input id="wzApi" placeholder="https://192.168.1.10:55000"></div>
+              <div class="field"><label>Indexer / OpenSearch (9200)</label><input id="wzIdx" placeholder="https://192.168.1.10:9200"></div>
+            </div>
+            <div class="row r2e">
+              <div class="field"><label>Utilisateur</label><input id="wzUser" placeholder="wazuh / admin"></div>
+              <div class="field"><label>Mot de passe</label><input id="wzPass" type="password" placeholder="•••••• (laisser vide = inchangé)"></div>
+            </div>
+            <div class="flex" style="margin-top:8px">
+              <button class="btn" onclick="wazuhSave()">Enregistrer</button>
+              <button class="btn" onclick="wazuhTest()">Tester la connexion</button>
+              <button class="btn pri" onclick="wazuhSync()">Synchroniser</button>
+            </div>
+            <div id="wzRes" class="mt"></div>
+          </div></div>
         <div class="card" style="margin-bottom:16px"><div class="hd"><h3>Recherche SIEM</h3><span class="tag">source= field=</span></div>
           <div class="bd"><div class="flex"><input id="q" placeholder="source=web url=admin" value="source=web"><button class="btn pri" onclick="runSearch()">Rechercher</button></div>
           <div id="searchres" class="mt"></div></div></div>
@@ -454,7 +472,7 @@ const titles={overview:'Vue d\'ensemble',purple:'Purple · couverture',vulns:'Vu
 $('#nav').addEventListener('click',e=>{const a=e.target.closest('a[data-p]');if(!a)return;
   $$('.nav a').forEach(x=>x.classList.remove('on'));a.classList.add('on');
   const p=a.dataset.p;$$('.page').forEach(x=>x.classList.remove('on'));$('#'+p).classList.add('on');
-  $('#pageTitle').textContent=titles[p];if(p==='overview'){startCounters();startOverviewLive();}else stopOverviewLive();if(p==='purple')setRing(100);if(p==='hunting'){drawBeacon();renderHuntGrid();}if(p==='reports')pickFmt('html');if(p==='labs')loadLabs();});
+  $('#pageTitle').textContent=titles[p];if(p==='overview'){startCounters();startOverviewLive();}else stopOverviewLive();if(p==='purple')setRing(100);if(p==='hunting'){drawBeacon();renderHuntGrid();}if(p==='reports')pickFmt('html');if(p==='labs')loadLabs();if(p==='siem')wazuhLoad();});
 
 /* ---- Procédures catalog ---- */
 let _labsLoaded=false;
@@ -785,6 +803,24 @@ function huntActions(n){return `<div class="wrap mt"><button class="btn" onclick
 
 /* ---- siem search ---- */
 const EV=[{src:'1.1.1.1',url:'/login'},{src:'1.1.1.1',url:'/admin'},{src:'1.1.1.1',url:'/login'},{src:'2.2.2.2',url:'/home'}];
+async function wazuhLoad(){const c=await api('/api/integrations/wazuh');if(!c)return;
+  $('#wzApi').value=c.api_url||'';$('#wzIdx').value=c.indexer_url||'';$('#wzUser').value=c.user||'';
+  $('#wzState').textContent=c.configured?'configuré':'non configuré';}
+function _wzBody(){return{api_url:$('#wzApi').value,indexer_url:$('#wzIdx').value,user:$('#wzUser').value,password:$('#wzPass').value};}
+function _wzMsg(h){$('#wzRes').innerHTML=h;}
+async function wazuhSave(){const r=await api('/api/integrations/wazuh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(_wzBody())});
+  if(r){$('#wzPass').value='';$('#wzState').textContent=r.configured?'configuré':'non configuré';_wzMsg('<span class="ok">Configuration enregistrée.</span>');}}
+async function wazuhTest(){_wzMsg('Test en cours…');const r=await api('/api/integrations/wazuh/test',{method:'POST'});
+  if(!r){_wzMsg('<span class="err">Échec de l\'appel.</span>');return;}
+  _wzMsg(r.available?`<span class="ok">Connecté — ${r.api||'Wazuh API'}.</span>`:`<span class="err">Injoignable : ${r.note||'erreur'}.</span>`);}
+async function wazuhSync(){_wzMsg('Synchronisation…');const r=await api('/api/integrations/wazuh/sync',{method:'POST'});
+  if(!r){_wzMsg('<span class="err">Échec de la synchronisation.</span>');return;}
+  if(!r.available){_wzMsg(`<span class="err">Indexer injoignable : ${r.note||'erreur'}.</span>`);return;}
+  const mi=(r.mitre||[]).map(m=>`<span class="chip">${m.technique} ×${m.count}</span>`).join('')||'<span class="muted">aucune</span>';
+  _wzMsg(`<span class="ok">Import réussi :</span> ${r.vulnerabilities} vulnérabilité(s), ${r.alerts} alerte(s).`
+    +`<div class="wrap mt" style="display:flex;flex-wrap:wrap;gap:6px">${mi}</div>`
+    +`<p class="muted mt" style="font-size:11.5px">Vulnérabilités visibles dans la page « Vulnérabilités » ; activité dans la Vue d'ensemble.</p>`);
+  loadLive();}
 async function runSearch(){const q=$('#q').value;let rows;
   if(SERVED){const body={events:EV.map(e=>({source:'web',src_ip:e.src,url:e.url})),query:q};
     const r=await api('/api/siem/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});

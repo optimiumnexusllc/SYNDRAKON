@@ -233,6 +233,81 @@ def history(limit: int = 50) -> dict:
     return {"total": store.history_stats()["total"], "items": rows}
 
 
+class WazuhConfigReq(BaseModel):
+    api_url: str = ""
+    indexer_url: str = ""
+    user: str = ""
+    password: str = ""
+
+
+@app.get("/api/integrations/wazuh")
+def wazuh_get() -> dict:
+    from .integrations.wazuh import public_config
+    return public_config()
+
+
+@app.post("/api/integrations/wazuh")
+def wazuh_set(req: WazuhConfigReq) -> dict:
+    from .integrations.wazuh import load_config, public_config, save_config
+    cur = load_config()
+    cfg = {"api_url": req.api_url.strip(), "indexer_url": req.indexer_url.strip(),
+           "user": req.user.strip(),
+           # garde l'ancien mot de passe si le champ est laissé vide
+           "password": req.password or cur.get("password", "")}
+    save_config(cfg)
+    return public_config()
+
+
+@app.post("/api/integrations/wazuh/test")
+def wazuh_test() -> dict:
+    from .integrations.wazuh import WazuhClient
+    cli = WazuhClient.from_config()
+    if not cli:
+        raise HTTPException(400, "Wazuh non configuré")
+    return cli.health()
+
+
+@app.post("/api/integrations/wazuh/sync")
+def wazuh_sync() -> dict:
+    from .graph.attack_surface import AttackSurfaceGraph
+    from .integrations.wazuh import (
+        WazuhClient,
+        mitre_coverage,
+        parse_alerts,
+        parse_vulnerabilities,
+        vulns_to_findings,
+    )
+    from .safety.scope import Scope
+    cli = WazuhClient.from_config()
+    if not cli:
+        raise HTTPException(400, "Wazuh non configuré")
+    try:
+        vulns = parse_vulnerabilities(cli.fetch_vulnerabilities())
+        alerts = parse_alerts(cli.fetch_alerts())
+    except Exception as e:
+        return {"available": False, "note": str(e)[:180]}
+    findings = vulns_to_findings(vulns)
+    eng = "WAZUH"
+    store.save_engagement(Scope(engagement_id=eng, allow=["*"]))
+    g = AttackSurfaceGraph()
+    for f in findings:
+        store.save_finding(eng, f)
+        g.add_finding(f)
+    store.save_graph(eng, g)
+    sevc: dict = {}
+    for f in findings:
+        sevc[f.severity.name] = sevc.get(f.severity.name, 0) + 1
+    top_sev = ("CRITICAL" if sevc.get("CRITICAL") else "HIGH" if sevc.get("HIGH")
+               else "MEDIUM" if findings else "INFO")
+    _record("vulnérabilités", f"Import Wazuh — {len(findings)} vulnérabilité(s)",
+            severity=top_sev, detail="wazuh-states-vulnerabilities", count=len(findings))
+    if alerts:
+        _record("siem", f"Import Wazuh — {len(alerts)} alerte(s) ATT&CK",
+                severity="HIGH", detail="wazuh-alerts", count=len(alerts))
+    return {"available": True, "vulnerabilities": len(findings), "alerts": len(alerts),
+            "mitre": mitre_coverage(alerts)[:20], "severity": sevc}
+
+
 @app.get("/api/graph")
 def graph() -> dict:
     engs = store.engagements()
