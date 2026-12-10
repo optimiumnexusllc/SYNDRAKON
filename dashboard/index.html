@@ -81,6 +81,8 @@ tbody tr:hover{background:rgba(28,36,51,.5)}
 .badge{font-family:JetBrains Mono;font-size:10.5px;padding:2px 7px;border-radius:6px;border:1px solid var(--sdk-steel);color:var(--sdk-mist)}
 .badge.ok{border-color:rgba(53,216,166,.4);color:#bdf6e2;background:rgba(53,216,166,.08)}
 .chip{display:inline-block;margin:3px 4px 3px 0;padding:4px 10px;border:1px solid var(--sdk-steel);border-radius:999px;font-size:11px;color:var(--sdk-mist);transition:.15s}
+.chip.hunt{cursor:pointer;background:rgba(20,26,38,.5);font-family:inherit}
+.chip.hunt:hover{border-color:var(--sdk-cyan);color:var(--sdk-mist);background:rgba(14,124,123,.14);transform:translateY(-1px)}
 .chip:hover{border-color:var(--sdk-violet);color:var(--sdk-pearl)}
 .btn{padding:8px 14px;border-radius:9px;border:1px solid var(--sdk-steel);background:var(--sdk-carbon);color:var(--sdk-mist);font-weight:600;font-size:12.5px;cursor:pointer;font-family:Inter;transition:.16s}
 .btn:hover{transform:translateY(-1px);border-color:var(--sdk-violet);color:var(--sdk-pearl)}
@@ -191,7 +193,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.45.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
+    <div class="foot"><b id="brandVer">v0.46.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
   </aside>
 
   <div class="main">
@@ -313,31 +315,25 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
         <div class="row r2e" style="margin-bottom:16px">
           <div class="card"><div class="hd"><h3>Détection de beacon (RITA)</h3><span class="tag">régularité temporelle</span></div>
             <div class="bd">
-              <div class="statline"><span class="mono">10.0.0.5 → c2.evil</span><b class="sc">beacon · 0.94</b></div>
+              <div class="statline"><span class="mono" id="beaconTop">— lancez l'analyse —</span><b id="beaconScore" class="muted"></b></div>
               <canvas id="beacon" height="90" style="width:100%;margin-top:10px"></canvas>
-              <div class="muted" style="font-size:11px;margin-top:6px">intervalle médian 60s · jitter 0.03 · taille constante</div>
+              <div class="muted" id="beaconMeta" style="font-size:11px;margin-top:6px">Chaque trait = une connexion (position = horodatage). Des traits régulièrement espacés = balise.</div>
               <div class="flex mt"><button class="btn pri" onclick="runBeacons()">Analyser des connexions</button>
                 <button class="btn" onclick="toggleBeaconIn()" style="white-space:nowrap">Données…</button></div>
-              <textarea id="beaconIn" style="display:none;margin-top:8px;height:92px;font-family:Consolas;font-size:11px">[{"src":"10.0.0.5","dst":"c2.evil","ts":0,"bytes":512},
-{"src":"10.0.0.5","dst":"c2.evil","ts":60,"bytes":512},
-{"src":"10.0.0.5","dst":"c2.evil","ts":120,"bytes":512},
-{"src":"10.0.0.5","dst":"c2.evil","ts":181,"bytes":512},
-{"src":"10.0.0.5","dst":"c2.evil","ts":240,"bytes":512}]</textarea>
+              <textarea id="beaconIn" style="display:none;margin-top:8px;height:110px;font-family:Consolas;font-size:11px">[{"src":"10.20.1.7","dst":"c2.evil.local","ts":0,"bytes":512},{"src":"10.20.1.7","dst":"c2.evil.local","ts":60,"bytes":512},{"src":"10.20.1.7","dst":"c2.evil.local","ts":120,"bytes":512},{"src":"10.20.1.7","dst":"c2.evil.local","ts":180,"bytes":512},{"src":"10.20.1.7","dst":"c2.evil.local","ts":240,"bytes":512},{"src":"10.20.1.7","dst":"c2.evil.local","ts":300,"bytes":512},
+{"src":"10.20.1.7","dst":"www.google.com","ts":7,"bytes":3100},{"src":"10.20.1.7","dst":"www.google.com","ts":119,"bytes":880},{"src":"10.20.1.7","dst":"www.google.com","ts":122,"bytes":5400},{"src":"10.20.1.7","dst":"www.google.com","ts":410,"bytes":240},{"src":"10.20.1.7","dst":"www.google.com","ts":415,"bytes":9000}]</textarea>
               <div id="beaconOut"></div>
             </div></div>
           <div class="card"><div class="hd"><h3>Analyse de logs Linux</h3><span class="tag">auth / syslog</span></div>
-            <div class="bd"><table><tbody>
-              <tr><td><span class="sev sc"><span class="b" style="background:var(--sdk-critical)"></span></span></td><td>Succès après 6 échecs — 203.0.113.9</td><td class="mono">T1110</td></tr>
-              <tr><td><span class="sev sh"><span class="b" style="background:var(--sdk-high)"></span></span></td><td>Bruteforce SSH (6 échecs)</td><td class="mono">T1110</td></tr>
-              <tr><td><span class="sev sl"><span class="b" style="background:var(--sdk-low)"></span></span></td><td>Élévation sudo</td><td class="mono">T1548</td></tr>
-            </tbody></table></div></div>
+            <div class="bd">
+              <div class="flex"><button class="btn pri" onclick="runHunt(23)">Analyser auth.log</button>
+                <button class="btn" onclick="labReport(23)">Rapport ↗</button></div>
+              <div id="hunt-23" class="mt"><p class="muted" style="font-size:12px">Lancez l'analyse pour détecter force brute, comptes créés et élévations.</p></div>
+            </div></div>
         </div>
-        <div class="card"><div class="hd"><h3>Hunts système & C2</h3><span class="tag">Win/Linux · Empire · Chainsaw</span></div>
-          <div class="bd wrap">
-            <span class="chip">masquerade svchost · T1036.005</span><span class="chip">Run key · T1547.001</span>
-            <span class="chip">authorized_keys · T1098.004</span><span class="chip">Empire URI · T1071.001</span>
-            <span class="chip">pivot chisel · T1572</span><span class="chip">hunt-at-scale (fleet)</span>
-          </div></div>
+        <div class="card"><div class="hd"><h3>Chasses opérationnelles</h3><span class="tag">8 chasses · un clic · MITRE ATT&CK</span></div>
+          <div class="bd" id="huntGrid"></div></div>
+        <div id="huntResult" style="margin-top:14px"></div>
       </section>
 
       <!-- SIEM -->
@@ -451,7 +447,7 @@ const titles={overview:'Vue d\'ensemble',purple:'Purple · couverture',vulns:'Vu
 $('#nav').addEventListener('click',e=>{const a=e.target.closest('a[data-p]');if(!a)return;
   $$('.nav a').forEach(x=>x.classList.remove('on'));a.classList.add('on');
   const p=a.dataset.p;$$('.page').forEach(x=>x.classList.remove('on'));$('#'+p).classList.add('on');
-  $('#pageTitle').textContent=titles[p];if(p==='overview')startCounters();if(p==='purple')setRing(100);if(p==='hunting')drawBeacon();if(p==='reports')pickFmt('html');if(p==='labs')loadLabs();});
+  $('#pageTitle').textContent=titles[p];if(p==='overview')startCounters();if(p==='purple')setRing(100);if(p==='hunting'){drawBeacon();renderHuntGrid();}if(p==='reports')pickFmt('html');if(p==='labs')loadLabs();});
 
 /* ---- Procédures catalog ---- */
 let _labsLoaded=false;
@@ -733,11 +729,52 @@ function toggleBeaconIn(){const t=$('#beaconIn');t.style.display=t.style.display
 async function runBeacons(){let conns;try{conns=JSON.parse($('#beaconIn').value);}catch(e){$('#beaconOut').innerHTML='<p class="err mt">JSON invalide.</p>';return;}
   let rows;
   if(SERVED){rows=await api('/api/hunting/beacons',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({connections:conns})})||[];}
-  else{rows=[{src:'10.0.0.5',dst:'c2.evil',interval_s:60,jitter:0.03,score:0.94,is_beacon:true}];}
-  if(!rows.length){$('#beaconOut').innerHTML='<p class="muted mt" style="font-size:12px">Aucune balise détectée.</p>';return;}
-  $('#beaconOut').innerHTML='<table class="mt"><thead><tr><th>Source</th><th>Destination</th><th>Intervalle</th><th>Jitter</th><th>Score</th></tr></thead><tbody>'
-    +rows.map(b=>`<tr><td class=mono>${b.src}</td><td class=mono>${b.dst}</td><td>${b.interval_s}s</td><td>${b.jitter}</td><td class="${b.is_beacon?'sc':'muted'}"><b>${b.score}</b></td></tr>`).join('')+'</tbody></table>';
-  drawBeacon();}
+  else{rows=[{src:'10.20.1.7',dst:'c2.evil.local',connections:6,interval_s:60,jitter:0.0,score:1.0,is_beacon:true},
+    {src:'10.20.1.7',dst:'www.google.com',connections:5,interval_s:112,jitter:0.78,score:0.26,is_beacon:false}];}
+  if(!rows.length){$('#beaconTop').textContent='aucun flux périodique';$('#beaconScore').textContent='';$('#beaconOut').innerHTML='<p class="muted mt" style="font-size:12px">Aucune balise détectée.</p>';drawBeacon([]);return;}
+  const top=rows[0];
+  $('#beaconTop').textContent=`${top.src} → ${top.dst}`;
+  $('#beaconScore').textContent=`${top.is_beacon?'BALISE':'bénin'} · ${top.score}`;
+  $('#beaconScore').className=top.is_beacon?'sc':'muted';
+  const nconn=(b)=>b.connections||conns.filter(c=>c.src===b.src&&c.dst===b.dst).length;
+  $('#beaconMeta').textContent=`intervalle médian ${top.interval_s}s · jitter ${top.jitter} · ${nconn(top)} connexions`;
+  const ts=conns.filter(c=>c.src===top.src&&c.dst===top.dst).map(c=>c.ts).sort((a,b)=>a-b);
+  drawBeacon(ts);
+  $('#beaconOut').innerHTML='<table class="mt"><thead><tr><th>Source → Destination</th><th>Conn.</th><th>Intervalle</th><th>Jitter</th><th>Score</th><th>Verdict</th></tr></thead><tbody>'
+    +rows.map(b=>`<tr><td class=mono>${b.src} → ${b.dst}</td><td>${nconn(b)}</td><td>${b.interval_s}s</td><td>${b.jitter}</td><td><b>${b.score}</b></td><td><span class="sev ${b.is_beacon?'high':'low'}">${b.is_beacon?'BALISE':'bénin'}</span></td></tr>`).join('')+'</tbody></table>';}
+
+/* ---- cockpit de chasse : 8 procédures réelles ---- */
+const HUNTS=[
+ {n:20,t:"Exécution de programmes",att:"T1204·T1036",cat:"Windows"},
+ {n:21,t:"Persistance système",att:"T1547·T1543·T1546",cat:"Windows"},
+ {n:22,t:"Persistance Linux",att:"T1098·T1548·T1053",cat:"Linux"},
+ {n:23,t:"Analyse de logs (auth.log)",att:"T1110·T1136",cat:"Linux"},
+ {n:24,t:"Sigma / Chainsaw (EVTX)",att:"T1059.001",cat:"Détection-as-code"},
+ {n:26,t:"C2 Empire (URIs/UA)",att:"T1071.001",cat:"Command & Control"},
+ {n:27,t:"Chasse à l'échelle (flotte)",att:"T1059.001",cat:"Command & Control"},
+];
+function renderHuntGrid(){const cats={};HUNTS.forEach(h=>(cats[h.cat]=cats[h.cat]||[]).push(h));
+  $('#huntGrid').innerHTML=Object.entries(cats).map(([cat,hs])=>`
+   <div class="muted" style="font-size:10px;text-transform:uppercase;letter-spacing:1px;margin:10px 0 6px">${cat}</div>
+   <div class="wrap">${hs.map(h=>`<button class="chip hunt" onclick="runHunt(${h.n})">▸ ${h.t} · <span class="mono">${h.att}</span></button>`).join('')}</div>`).join('');}
+async function runHunt(n){const host=(n===23)?$('#hunt-23'):$('#huntResult');
+  _LAB_LAST[n]={};
+  if(!SERVED){host.innerHTML='<p class="muted mt" style="font-size:12px">Servez la console (<span class="mono">syndrakon serve</span>) pour lancer les chasses.</p>';return;}
+  host.innerHTML='<p class="muted mt" style="font-size:12px">Chasse en cours…</p>';
+  const r=await api(`/api/labs/${n}/run`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({params:{}})});
+  if(!r){host.innerHTML='<p class="err mt" style="font-size:12px">Échec.</p>';return;}
+  host.innerHTML=renderHuntFindings(n,r);}
+function renderHuntFindings(n,r){const f=r.findings||[];const title=(HUNTS.find(h=>h.n===n)||{t:'Procédure '+n}).t;
+  if((f.length===0)&&r.note)return `<div class="card"><div class="hd"><h3>${title}</h3></div><div class="bd"><p class="muted" style="font-size:12px">${r.note}</p>${huntActions(n)}</div></div>`;
+  const sc={};f.forEach(x=>sc[x.severity]=(sc[x.severity]||0)+1);
+  const chips=['CRITICAL','HIGH','MEDIUM','LOW','INFO'].filter(s=>sc[s]).map(s=>`<span class="sev ${s.toLowerCase()}">${s} · ${sc[s]}</span>`).join(' ');
+  return `<div class="card"><div class="hd"><h3>Résultat — ${title}</h3><span class="tag">${f.length} détection(s)</span></div><div class="bd">
+   <div class="wrap" style="margin-bottom:10px">${chips}</div>
+   ${f.length?`<table><thead><tr><th>Sévérité</th><th>Détection</th><th>ATT&CK</th><th>Preuve / artefact</th></tr></thead><tbody>${f.map(x=>`<tr><td><span class="sev ${(x.severity||'').toLowerCase()}">${x.severity}</span></td><td><b>${x.title}</b></td><td class=mono>${x.technique||'—'}</td><td class=mono style="font-size:10px">${(x.detail||'').replace(/</g,'&lt;')}</td></tr>`).join('')}</tbody></table>`:'<p class="muted" style="font-size:12px">Aucune détection sur cette entrée.</p>'}
+   ${huntActions(n)}</div></div>`;}
+function huntActions(n){return `<div class="wrap mt"><button class="btn" onclick="labReport(${n})">Rapport de chasse ↗</button>
+   <button class="btn" onclick="labReportPdf(${n})">Rapport PDF ⤓</button>
+   <button class="btn pri" onclick="labCase(${n})">Dossier (ZIP) ⤓</button></div>`;}
 
 /* ---- siem search ---- */
 const EV=[{src:'1.1.1.1',url:'/login'},{src:'1.1.1.1',url:'/admin'},{src:'1.1.1.1',url:'/login'},{src:'2.2.2.2',url:'/home'}];
@@ -753,8 +790,14 @@ $('#stats').innerHTML=Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([k,v])=
 runSearch();
 
 /* ---- beacon chart ---- */
-function drawBeacon(){const c=$('#beacon');if(!c)return;c.width=c.clientWidth*devicePixelRatio;c.height=90*devicePixelRatio;const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
-  x.strokeStyle=css('--sdk-magenta');x.lineWidth=2*devicePixelRatio;for(let i=0;i<10;i++){const px=(i/9)*c.width;x.beginPath();x.moveTo(px,c.height);x.lineTo(px,c.height*.25);x.stroke();x.fillStyle=css('--sdk-cyan');x.beginPath();x.arc(px,c.height*.25,3*devicePixelRatio,0,6.28);x.fill();}}
+function drawBeacon(ts){const c=$('#beacon');if(!c)return;c.width=c.clientWidth*devicePixelRatio;c.height=90*devicePixelRatio;const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
+  let xs;
+  if(ts&&ts.length>1){const t0=ts[0],span=(ts[ts.length-1]-t0)||1;xs=ts.map(t=>(t-t0)/span);}
+  else{xs=[...Array(10)].map((_,i)=>i/9);}
+  const pad=c.width*0.02,w=c.width-pad*2;
+  x.strokeStyle=css('--sdk-magenta');x.lineWidth=2*devicePixelRatio;
+  xs.forEach(f=>{const px=pad+f*w;x.beginPath();x.moveTo(px,c.height);x.lineTo(px,c.height*.25);x.stroke();
+    x.fillStyle=css('--sdk-cyan');x.beginPath();x.arc(px,c.height*.25,3*devicePixelRatio,0,6.28);x.fill();});}
 
 /* ---- reports ---- */
 const samples={html:'<!DOCTYPE html>\n<h1>SYNDRAKON — Rapport</h1>\n<!-- thémé par le white-label -->',
