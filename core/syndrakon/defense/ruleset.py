@@ -165,8 +165,14 @@ RULES: dict[str, dict] = {
             "            - '\\\\Downloads\\\\'\n"
             "            - '\\\\AppData\\\\Local\\\\Temp\\\\'\n"
             "            - '\\\\Windows\\\\Temp\\\\'\n"
-            "            - '\\\\ProgramData\\\\'",
-            "selection",
+            "            - '\\\\ProgramData\\\\'\n"
+            "    filter_legit:\n"
+            "        Image|contains:\n"
+            "            - '\\\\Windows Defender\\\\'\n"
+            "            - '\\\\Program Files\\\\'\n"
+            "            - '\\\\Microsoft\\\\Edge\\\\'\n"
+            "            - '\\\\packages\\\\plugins\\\\'",
+            "selection and not filter_legit",
             "medium",
             ["Installeurs légitimes exécutés depuis Temp (à corréler à la signature)"]),
         "yara": _YARA_LOADER,

@@ -158,7 +158,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
     <div class="loginErr" id="loginErr"></div>
     <div class="loginHint">Générez un jeton : <span class="mono">syndrakon token</span></div>
   </div>
-  <div class="loginFoot"><b id="loginVer">v0.54.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
+  <div class="loginFoot"><b id="loginVer">v0.55.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
 </div>
 
 <div class="app">
@@ -193,7 +193,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.54.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
+    <div class="foot"><b id="brandVer">v0.55.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
   </aside>
 
   <div class="main">
@@ -378,7 +378,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
           <div class="bd">
             <p class="muted" style="font-size:12px;margin-bottom:8px">Appliquez des règles Sigma à des journaux (JSONL Sysmon/EVTX ou CSV) directement, sans SIEM. Laissez les règles vides pour utiliser toutes les règles de production.</p>
             <div class="field"><label>Journaux (JSONL ou CSV)</label><textarea id="shEvents" rows="5" placeholder='{"Image":"...powershell.exe","CommandLine":"-enc ...","ParentImage":"...winword.exe"}'></textarea></div>
-            <div class="field"><label>Règles Sigma <a href="#" onclick="shLoadRules();return false" style="font-size:11px">(charger les règles de production)</a></label><textarea id="shRules" rows="4" placeholder="vide = toutes les règles de production SYNDRAKON"></textarea></div>
+            <div class="field"><label>Règles Sigma <a href="#" onclick="shLoadRules();return false" style="font-size:11px">(charger les règles de production)</a> · <a href="#" onclick="sigmaGenerate();return false" style="font-size:11px">générer depuis les journaux</a></label><textarea id="shRules" rows="4" placeholder="vide = toutes les règles de production SYNDRAKON"></textarea></div>
             <button class="btn pri" onclick="sigmaHunt()">Lancer la chasse</button>
             <div id="shRes" class="mt"></div>
           </div></div>
@@ -872,6 +872,13 @@ async function huntSentinel(){$('#hsRes').innerHTML='Interrogation de SENTINEL�
     +`<div class="wrap" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">${mi}</div>`
     +(tr?`<p class="muted mt" style="font-size:12px">Règles les plus actives :</p><table class="tbl"><tbody>${tr}</tbody></table>`:'');}
 async function shLoadRules(){const r=await api('/api/detect/sigma/rules');if(r)$('#shRules').value=r.sigma;}
+async function sigmaGenerate(){const ev=$('#shEvents').value.trim();
+  if(!ev){$('#shRes').innerHTML='<span class="warn">Collez d\'abord des événements (idéalement les lignes suspectes) dans le champ Journaux.</span>';return;}
+  $('#shRes').innerHTML='Génération de la règle…';
+  const r=await api('/api/detect/sigma/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({events:ev})});
+  if(!r||!r.sigma){$('#shRes').innerHTML='<span class="err">Génération impossible.</span>';return;}
+  $('#shRules').value=r.sigma;
+  $('#shRes').innerHTML='<span class="ok">Règle générée et placée dans le champ Règles Sigma. Vérifiez-la, puis « Lancer la chasse » pour la tester.</span>';}
 async function sigmaHunt(){$('#shRes').innerHTML='Analyse…';
   const r=await api('/api/detect/sigma',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({events:$('#shEvents').value,rules:$('#shRules').value})});
   if(!r){$('#shRes').innerHTML='<span class="err">Échec.</span>';return;}

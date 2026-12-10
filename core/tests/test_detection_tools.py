@@ -38,3 +38,32 @@ def test_convert_opensearch_and_splunk():
 def test_convert_aggregation_returns_note():
     q = sigma_convert(RULES["T1110"]["sigma"], "opensearch")[0]
     assert q["note"] and "agr" in q["note"].lower()
+
+
+def test_generate_sigma_from_events():
+    from syndrakon.detection_tools import generate_sigma, run_hunt
+    mal = ('{"EventID":1,"Image":"C:\\\\Windows\\\\System32\\\\powershell.exe",'
+           '"CommandLine":"powershell -nop -w hidden -enc ABC",'
+           '"ParentImage":"C:\\\\Office\\\\WINWORD.EXE"}')
+    rule = generate_sigma(mal)
+    assert "category: process_creation" in rule
+    assert "ParentImage|endswith: '\\winword.exe'" in rule
+    assert "attack.t1059.001" in rule
+    # la règle générée doit détecter l'événement d'origine
+    assert len(run_hunt(mal, rule)["alerts"]) == 1
+
+
+def test_generate_sigma_needs_process_events():
+    from syndrakon.detection_tools import generate_sigma
+    assert "Impossible" in generate_sigma('{"foo":"bar"}')
+
+
+def test_t1204_excludes_windows_defender():
+    from syndrakon.defense.ruleset import all_sigma
+    from syndrakon.detection_tools import run_hunt
+    # MpCmdRun de Defender dans ProgramData = faux positif à EXCLURE
+    defender = ('{"EventID":1,"Image":"C:\\\\ProgramData\\\\Microsoft\\\\'
+                'Windows Defender\\\\Platform\\\\4.18\\\\MpCmdRun.exe",'
+                '"CommandLine":"MpCmdRun.exe -Scan","ParentImage":"C:\\\\x\\\\svchost.exe"}')
+    res = run_hunt(defender, all_sigma())
+    assert not any(a["technique"] == "T1204.002" for a in res["alerts"])

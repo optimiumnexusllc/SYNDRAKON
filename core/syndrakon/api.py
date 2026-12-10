@@ -445,6 +445,19 @@ def detect_convert(req: SigmaConvertReq) -> dict:
     return {"results": sigma_convert(req.sigma, req.target)}
 
 
+class SigmaGenReq(BaseModel):
+    events: str = ""
+    title: str = "Règle générée (SYNDRAKON)"
+    level: str = "high"
+
+
+@app.post("/api/detect/sigma/generate")
+def detect_generate(req: SigmaGenReq) -> dict:
+    from .detection_tools import generate_sigma
+    return {"sigma": generate_sigma(req.events, req.title or "Règle générée (SYNDRAKON)",
+                                    req.level or "high")}
+
+
 @app.get("/api/graph")
 def graph() -> dict:
     engs = store.engagements()

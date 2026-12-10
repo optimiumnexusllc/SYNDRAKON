@@ -182,6 +182,81 @@ def _combine(backend: str, condition: str, frags: dict) -> tuple[str, str | None
     return " ".join(x for x in out if x != "").strip(), None
 
 
+_SUSP_TOKENS = [
+    "-enc", "-encodedcommand", "-w hidden", "-windowstyle hidden", "-nop",
+    "-noprofile", "frombase64string", "iex", "invoke-expression", "downloadstring",
+    "downloadfile", "-exec bypass", "-ep bypass", "hidden", "certutil", "bitsadmin",
+    "/c ", "regsvr32", "rundll32", "mshta", "wscript", "cscript",
+]
+
+
+def _common_basename(paths: list[str]) -> str:
+    """Nom de fichier commun à tous les chemins (sinon chaîne vide)."""
+    names = {p.replace("/", "\\").rsplit("\\", 1)[-1].lower() for p in paths if p}
+    return next(iter(names)) if len(names) == 1 else ""
+
+
+def _guess_technique(base_img: str, tokens: list[str]) -> str:
+    b = base_img.lower()
+    if "powershell" in b or any(t in ("-enc", "-encodedcommand") for t in tokens):
+        return "T1059.001"
+    if b in ("rundll32.exe", "regsvr32.exe", "mshta.exe"):
+        return "T1218"
+    if b in ("cmd.exe",):
+        return "T1059.003"
+    if b in ("wscript.exe", "cscript.exe"):
+        return "T1059.005"
+    return "T1059"
+
+
+def generate_sigma(events_text: str, title: str = "Règle générée (SYNDRAKON)",
+                   level: str = "high") -> str:
+    """Génère une règle Sigma candidate à partir d'événements (exemples positifs).
+
+    Généralise les champs discriminants : exécutable (Image), parent (ParentImage)
+    et jetons de ligne de commande suspects communs aux événements fournis.
+    """
+    events = parse_events(events_text)
+    images = [str(e.get("Image", "")) for e in events if e.get("Image")]
+    parents = [str(e.get("ParentImage", "")) for e in events if e.get("ParentImage")]
+    cmds = [str(e.get("CommandLine", "")) for e in events if e.get("CommandLine")]
+
+    sels: dict[str, dict] = {}
+    base_img = _common_basename(images)
+    if base_img:
+        sels["selection_img"] = {"Image|endswith": "\\" + base_img}
+    base_par = _common_basename(parents)
+    if base_par:
+        sels["selection_parent"] = {"ParentImage|endswith": "\\" + base_par}
+    low = " ".join(cmds).lower()
+    tokens = [t for t in _SUSP_TOKENS if t in low]
+    if tokens:
+        sels["selection_cmd"] = {"CommandLine|contains": tokens[:6]}
+    if not sels:
+        return ("# Impossible de généraliser : fournissez des événements "
+                "process_creation (Image/CommandLine/ParentImage).")
+
+    tech = _guess_technique(base_img, tokens)
+    lines = [f"title: {title}", "status: experimental",
+             "description: Règle candidate générée depuis des événements observés "
+             "— à valider et borner avant production.",
+             "logsource:", "    category: process_creation", "    product: windows",
+             "detection:"]
+    for name, spec in sels.items():
+        lines.append(f"    {name}:")
+        for key, val in spec.items():
+            if isinstance(val, list):
+                lines.append(f"        {key}:")
+                lines.extend(f"            - '{v}'" for v in val)
+            else:
+                lines.append(f"        {key}: '{val}'")
+    lines.append(f"    condition: {' and '.join(sels)}")
+    lines += ["falsepositives:",
+              "    - Outils d'administration légitimes (à mettre en liste blanche)",
+              f"level: {level}", "tags:", f"    - attack.{tech.lower()}"]
+    return "\n".join(lines)
+
+
 _BACKENDS = {"opensearch", "elastic", "splunk"}
 
 
