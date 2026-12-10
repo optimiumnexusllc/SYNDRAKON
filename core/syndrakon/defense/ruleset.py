@@ -360,6 +360,13 @@ def all_sigma() -> str:
     return "\n---\n".join(r["sigma"] for r in RULES.values())
 
 
+def all_yara() -> str:
+    """Toutes les règles YARA de production, concaténées (fichier .yar déployable)."""
+    header = ('/*\n * SYNDRAKON — jeu de règles YARA de production\n'
+              ' * À déployer sur les agents SENTINEL-AGENTIC-SOC (FIM + active-response).\n */\n\n')
+    return header + "\n\n".join(r["yara"] for r in RULES.values() if r.get("yara"))
+
+
 def rules_for(techniques: list[str]) -> list[dict]:
     """Retourne les règles de production (Sigma + YARA) pour des techniques données.
 

@@ -158,7 +158,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
     <div class="loginErr" id="loginErr"></div>
     <div class="loginHint">Générez un jeton : <span class="mono">syndrakon token</span></div>
   </div>
-  <div class="loginFoot"><b id="loginVer">v0.52.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
+  <div class="loginFoot"><b id="loginVer">v0.53.0</b> · <span class="sl">●</span> modèle local souverain · aucune donnée ne quitte l'hôte</div>
 </div>
 
 <div class="app">
@@ -193,7 +193,7 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
       <div class="grp">Système</div>
       <a data-p="whitelabel"><span class="ic">⚙</span>White-label</a>
     </nav>
-    <div class="foot"><b id="brandVer">v0.52.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
+    <div class="foot"><b id="brandVer">v0.53.0</b><br><span class="sl" id="footDot">●</span> <span id="footState">modèle local</span></div>
   </aside>
 
   <div class="main">
@@ -354,14 +354,17 @@ pre.code{background:var(--sdk-obsidian);border:1px solid var(--sdk-steel);border
               <div class="field"><label>Utilisateur Indexer</label><input id="wzIUser" placeholder="admin"></div>
               <div class="field"><label>Mot de passe Indexer</label><input id="wzIPass" type="password" placeholder="•••••• (vide = inchangé)"></div>
             </div>
-            <div class="flex" style="margin-top:8px;align-items:center">
+            <div class="flex" style="margin-top:8px;align-items:center;flex-wrap:wrap">
               <label class="muted" style="font-size:12px;display:flex;align-items:center;gap:6px"><input type="checkbox" id="wzAuto" style="width:auto"> Synchronisation automatique</label>
               <input id="wzItv" type="number" min="1" value="15" style="width:80px" title="intervalle (minutes)"><span class="muted" style="font-size:12px">min</span>
+              <label class="muted" style="font-size:12px;display:flex;align-items:center;gap:6px;margin-left:10px"><input type="checkbox" id="wzPush" style="width:auto"> Pousser aussi les règles (auto)</label>
             </div>
-            <div class="flex" style="margin-top:8px">
+            <div class="flex" style="margin-top:8px;flex-wrap:wrap">
               <button class="btn" onclick="wazuhSave()">Enregistrer</button>
               <button class="btn" onclick="wazuhTest()">Tester la connexion</button>
               <button class="btn pri" onclick="wazuhSync()">Synchroniser maintenant</button>
+              <button class="btn" onclick="wazuhPush()">Pousser les règles → SENTINEL</button>
+              <button class="btn" onclick="wazuhExport()">Exporter le bundle (.yar / .xml)</button>
             </div>
             <div id="wzRes" class="mt"></div>
           </div></div>
@@ -830,9 +833,15 @@ function huntActions(n){return `<div class="wrap mt"><button class="btn" onclick
 const EV=[{src:'1.1.1.1',url:'/login'},{src:'1.1.1.1',url:'/admin'},{src:'1.1.1.1',url:'/login'},{src:'2.2.2.2',url:'/home'}];
 async function wazuhLoad(){const c=await api('/api/integrations/wazuh');if(!c)return;
   $('#wzApi').value=c.api_url||'';$('#wzIdx').value=c.indexer_url||'';$('#wzUser').value=c.user||'';$('#wzIUser').value=c.indexer_user||'';
-  $('#wzAuto').checked=!!c.auto_sync;$('#wzItv').value=c.interval_min||15;
+  $('#wzAuto').checked=!!c.auto_sync;$('#wzItv').value=c.interval_min||15;$('#wzPush').checked=!!c.push_rules;
   $('#wzState').textContent=c.configured?(c.auto_sync?'auto · '+(c.interval_min||15)+'min':'configuré'):'non configuré';}
-function _wzBody(){return{api_url:$('#wzApi').value,indexer_url:$('#wzIdx').value,user:$('#wzUser').value,password:$('#wzPass').value,indexer_user:$('#wzIUser').value,indexer_password:$('#wzIPass').value,auto_sync:$('#wzAuto').checked,interval_min:parseInt($('#wzItv').value||'15',10)};}
+function _wzBody(){return{api_url:$('#wzApi').value,indexer_url:$('#wzIdx').value,user:$('#wzUser').value,password:$('#wzPass').value,indexer_user:$('#wzIUser').value,indexer_password:$('#wzIPass').value,auto_sync:$('#wzAuto').checked,interval_min:parseInt($('#wzItv').value||'15',10),push_rules:$('#wzPush').checked};}
+async function wazuhPush(){_wzMsg('Push des règles…');const r=await api('/api/integrations/wazuh/push-rules',{method:'POST'});
+  if(!r){_wzMsg('<span class="err">Échec.</span>');return;}
+  _wzMsg(r.available?`<span class="ok">Règles poussées vers SENTINEL-AGENTIC-SOC${r.restarted?' · manager rechargé':''}.</span>`:`<span class="err">Échec : ${r.note||('HTTP '+r.status)}.</span>`);}
+async function wazuhExport(){const r=await api('/api/detect/export');if(!r||!r.files){_wzMsg('<span class="err">Export indisponible.</span>');return;}
+  Object.entries(r.files).forEach(([name,content])=>{const b=new Blob([content],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();});
+  _wzMsg('<span class="ok">Bundle exporté (.yar, .xml, .yml, DEPLOY_SENTINEL.md).</span>');}
 function _wzMsg(h){$('#wzRes').innerHTML=h;}
 async function wazuhSave(){const r=await api('/api/integrations/wazuh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(_wzBody())});
   if(r){$('#wzPass').value='';$('#wzIPass').value='';$('#wzState').textContent=r.configured?'configuré':'non configuré';_wzMsg('<span class="ok">Configuration enregistrée.</span>');}}

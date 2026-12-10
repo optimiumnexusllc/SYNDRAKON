@@ -68,6 +68,7 @@ def public_config() -> dict:
             "user": c.get("user", ""), "indexer_user": c.get("indexer_user", ""),
             "auto_sync": bool(c.get("auto_sync", False)),
             "interval_min": int(c.get("interval_min", 15)),
+            "push_rules": bool(c.get("push_rules", False)),
             "configured": bool(c.get("api_url"))}
 
 
@@ -138,6 +139,28 @@ class WazuhClient:
         if st != 200:
             raise RuntimeError(f"indexer HTTP {st}")
         return json.loads(resp)
+
+    def push_rules_file(self, filename: str, content: str) -> dict:
+        """Téléverse un fichier de règles custom sur le manager (PUT /rules/files)."""
+        try:
+            self.authenticate()
+            st, body = _http(
+                f"{self.api_url}/rules/files/{filename}?overwrite=true", "PUT",
+                {"Authorization": f"Bearer {self._token}",
+                 "Content-Type": "application/octet-stream"}, content, self.timeout)
+            return {"available": st in (200, 204), "status": st, "body": body[:200]}
+        except Exception as e:
+            return {"available": False, "note": str(e)[:180]}
+
+    def restart_manager(self) -> bool:
+        try:
+            if not self._token:
+                self.authenticate()
+            st, _ = _http(f"{self.api_url}/manager/restart", "PUT",
+                          {"Authorization": f"Bearer {self._token}"}, timeout=self.timeout)
+            return st in (200, 204)
+        except Exception:
+            return False
 
     def fetch_vulnerabilities(self, size: int = 500) -> dict:
         return self._indexer_search("wazuh-states-vulnerabilities-*", {"match_all": {}}, size)

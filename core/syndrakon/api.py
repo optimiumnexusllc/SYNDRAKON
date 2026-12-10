@@ -242,6 +242,7 @@ class WazuhConfigReq(BaseModel):
     indexer_password: str = ""
     auto_sync: bool = False
     interval_min: int = 15
+    push_rules: bool = False
 
 
 @app.get("/api/integrations/wazuh")
@@ -259,7 +260,8 @@ def wazuh_set(req: WazuhConfigReq) -> dict:
            # garde les anciens mots de passe si le champ est laissé vide
            "password": req.password or cur.get("password", ""),
            "indexer_password": req.indexer_password or cur.get("indexer_password", ""),
-           "auto_sync": bool(req.auto_sync), "interval_min": max(1, int(req.interval_min))}
+           "auto_sync": bool(req.auto_sync), "interval_min": max(1, int(req.interval_min)),
+           "push_rules": bool(req.push_rules)}
     save_config(cfg)
     if cfg["auto_sync"]:
         _ensure_autosync()
@@ -333,6 +335,8 @@ def _autosync_loop() -> None:
                 iv = max(1, int(c.get("interval_min", 15))) * 60
                 if time.time() - _AUTOSYNC["last"] >= iv:
                     _sentinel_sync_now()
+                    if c.get("push_rules"):
+                        _push_rules_now()
                     _AUTOSYNC["last"] = time.time()
         except Exception:
             pass
@@ -353,6 +357,34 @@ def wazuh_sync() -> dict:
     if not res.get("available") and res.get("note") == "SENTINEL non configuré":
         raise HTTPException(400, "SENTINEL-AGENTIC-SOC non configuré")
     return res
+
+
+def _push_rules_now() -> dict:
+    from .deploy_rules import rules_xml
+    from .integrations.wazuh import WazuhClient
+    cli = WazuhClient.from_config()
+    if not cli:
+        return {"available": False, "note": "SENTINEL non configuré"}
+    res = cli.push_rules_file("0999-syndrakon_rules.xml", rules_xml())
+    if res.get("available"):
+        res["restarted"] = cli.restart_manager()
+        _record("détection", "Push des règles de détection vers SENTINEL-AGENTIC-SOC",
+                severity="INFO", detail="rules/files", count=1)
+    return res
+
+
+@app.post("/api/integrations/wazuh/push-rules")
+def wazuh_push_rules() -> dict:
+    res = _push_rules_now()
+    if not res.get("available") and res.get("note") == "SENTINEL non configuré":
+        raise HTTPException(400, "SENTINEL-AGENTIC-SOC non configuré")
+    return res
+
+
+@app.get("/api/detect/export")
+def detect_export() -> dict:
+    from .deploy_rules import deploy_bundle
+    return {"files": deploy_bundle()}
 
 
 class SigmaHuntReq(BaseModel):

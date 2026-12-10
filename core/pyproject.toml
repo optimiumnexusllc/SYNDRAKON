@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "syndrakon-core"
-version = "0.52.0"
+version = "0.53.0"
 description = "SYNDRAKON — Unified Autonomous Offensive Intelligence (orchestration layer)"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -48,6 +48,7 @@ select = ["E", "F", "I", "W"]
 # reporting.py embeds an HTML/CSS report template with unavoidably long lines.
 "**/reporting.py" = ["E501"]
 "**/reporting_docs.py" = ["E501"]
+"**/deploy_rules.py" = ["E501"]
 "**/malware/scoring.py" = ["E501"]
 "**/malware/knowledge.py" = ["E501"]
 "**/labs.py" = ["E501"]
