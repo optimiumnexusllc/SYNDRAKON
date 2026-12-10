@@ -95,12 +95,45 @@ section{page-break-inside:avoid}
 """
 
 
+_RULE_CSS = (
+    ".rulebar{display:flex;gap:6px;justify-content:flex-end;margin:10px 0 -8px}"
+    ".rbtn{font:600 11px system-ui;cursor:pointer;border:1px solid #cbd5e1;"
+    "background:#f1f5f9;color:#24303f;border-radius:6px;padding:3px 10px}"
+    ".rbtn:hover{background:#e2e8f0}"
+    "pre[contenteditable=true]{outline:2px solid #22d3ee;background:#f8fafc}"
+    "@media print{.rulebar{display:none!important}}"
+)
+
+_RULE_JS = """<script>
+document.addEventListener('DOMContentLoaded',function(){
+ function copy(t,btn){
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+   navigator.clipboard.writeText(t).then(function(){done(btn);},function(){fallback(t,btn);});
+  }else{fallback(t,btn);}
+ }
+ function fallback(t,btn){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);
+  a.select();try{document.execCommand('copy');}catch(e){}document.body.removeChild(a);done(btn);}
+ function done(btn){var o=btn.textContent;btn.textContent='Copié \\u2713';setTimeout(function(){btn.textContent=o;},1500);}
+ document.querySelectorAll('pre').forEach(function(pre){
+  var bar=document.createElement('div');bar.className='rulebar';
+  var cp=document.createElement('button');cp.className='rbtn';cp.textContent='Copier';
+  cp.onclick=function(){copy(pre.innerText,cp);};
+  var ed=document.createElement('button');ed.className='rbtn';ed.textContent='\\u00c9diter';
+  ed.onclick=function(){var on=pre.getAttribute('contenteditable')==='true';
+   pre.setAttribute('contenteditable',(!on).toString());ed.textContent=on?'\\u00c9diter':'Terminer';
+   if(!on){pre.focus();}};
+  bar.appendChild(cp);bar.appendChild(ed);pre.parentNode.insertBefore(bar,pre);
+ });
+});
+</script>"""
+
+
 def _shell(*, title, subtitle, kind_label, body, brand=None) -> str:
     from .branding import load_brand
     b = brand or load_brand()
     now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     return f"""<!DOCTYPE html><html lang=fr><head><meta charset=UTF-8>
-<title>{_esc(b.product_name)} — {_esc(title)}</title><style>{_css(b)}</style></head><body>
+<title>{_esc(b.product_name)} — {_esc(title)}</title><style>{_css(b)}{_RULE_CSS}</style></head><body>
 <div class=page>
  <div class=cover>
   <div class=brand><b>{_esc(b.product_name)}</b> · {_esc(b.org)}</div>
@@ -111,7 +144,7 @@ def _shell(*, title, subtitle, kind_label, body, brand=None) -> str:
  </div>
  {body}
  <footer>{_esc(b.product_name)} — {_esc(b.tagline)} · © {_esc(b.org)} · document généré automatiquement, à valider par un analyste.</footer>
-</div></body></html>"""
+</div>{_RULE_JS}</body></html>"""
 
 
 def _sev_badge(sev: Severity) -> str:
