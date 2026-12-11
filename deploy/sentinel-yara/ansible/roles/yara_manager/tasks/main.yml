@@ -73,3 +73,17 @@
     src: "{{ playbook_dir }}/../verify_sentinel.sh"
     dest: /usr/local/bin/syndrakon-verify
     mode: "0755"
+
+# Résolution par nom (.local) robuste au changement d'IP du manager.
+- name: Installer avahi (annonce mDNS du manager)
+  ansible.builtin.package:
+    name: "{{ 'avahi-daemon' if ansible_os_family == 'Debian' else 'avahi' }}"
+    state: present
+  failed_when: false
+
+- name: Activer et démarrer avahi-daemon
+  ansible.builtin.service:
+    name: avahi-daemon
+    state: started
+    enabled: true
+  failed_when: false

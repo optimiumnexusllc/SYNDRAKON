@@ -53,6 +53,25 @@ Le playbook installe aussi `syndrakon-verify` et `syndrakon-eicar` dans
 - **Agents** : installe `yara` + `jq`, dépose `syndrakon.yar` et `yara.sh`,
   crée le dossier surveillé.
 
+## Si l'IP du manager change
+
+L'inventaire désigne le manager par son **nom mDNS** `sentinel-agentic-soc.local`,
+qui suit l'hôte même quand son IP change (le playbook installe `avahi` sur le
+manager). Avantages : plus de ré-acceptation de clé SSH à chaque IP, et aucun
+fichier à éditer.
+
+- Installez votre clé sur le **nom**, pas l'IP : `ssh-copy-id root@sentinel-agentic-soc.local`.
+- Si le nom ne résout pas encore (avahi pas présent au tout premier contact),
+  trouvez l'IP courante puis déployez en la passant en override :
+  ```bash
+  ./find-sentinel.sh                                   # affiche l'IP actuelle
+  ansible-playbook ansible/site.yml --limit sentinel_manager \
+      -e ansible_host="$(./find-sentinel.sh)"
+  ```
+  Après ce premier déploiement, `avahi` est actif et le nom `.local` résout seul.
+- Besoin d'un scan réseau ? `find-sentinel.sh` cherche le port API Wazuh (55000) ;
+  ajustez le sous-réseau avec `SENTINEL_CIDR=10.188.88.0/24 ./find-sentinel.sh`.
+
 ## 3. Vérifier ce qui est chargé
 
 Le playbook lance déjà la vérification à la fin. Pour la relancer à la demande,

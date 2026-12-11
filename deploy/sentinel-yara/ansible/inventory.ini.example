@@ -1,16 +1,17 @@
 # SYNDRAKON — inventaire SENTINEL-AGENTIC-SOC
 # Copiez en inventory.ini et adaptez IP/utilisateurs.
 
-# REMPLACEZ les IP d'exemple par les vôtres. Supprimez toute ligne d'agent que
-# vous n'avez pas encore (sinon : « No route to host »). Le manager peut être
-# déployé seul : ansible-playbook site.yml --limit sentinel_manager
+# Le manager est désigné par son NOM mDNS (.local) : il reste joignable même si
+# son IP change (avahi est installé sur le manager par le playbook). Si le nom ne
+# résout pas encore, lancez ../find-sentinel.sh pour trouver l'IP, ou mettez-la ici.
+# Le manager peut être déployé seul : ansible-playbook site.yml --limit sentinel_manager
 
 [sentinel_manager]
-sentinel-mgr ansible_host=10.188.88.71
+sentinel-mgr ansible_host=sentinel-agentic-soc.local
 
 [sentinel_agents]
-# agent-lnx-01 ansible_host=<IP_AGENT_LINUX>
-# agent-win-01 ansible_host=<IP_AGENT_WINDOWS>   # (Windows : voir README)
+# agent-lnx-01 ansible_host=<IP_OU_NOM_AGENT_LINUX>
+# agent-win-01 ansible_host=<IP_OU_NOM_AGENT_WINDOWS>   # (Windows : voir README)
 
 [sentinel_fleet:children]
 sentinel_manager
