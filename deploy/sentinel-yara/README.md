@@ -33,10 +33,11 @@ Le playbook consomme ces artefacts (déjà copiés dans les rôles).
 cd deploy/sentinel-yara/ansible
 cp inventory.ini.example inventory.ini   # renseignez vos hôtes + user SSH
 
-# Accès SSH (une fois) : installez votre clé sur chaque hôte —
-ssh-copy-id root@10.188.88.71
-# …sinon, à chaque exécution : --ask-pass --ask-become-pass
-# (au préalable : sudo apt install -y sshpass)
+# Accès SSH (une fois) : installez votre clé sur chaque hôte, avec VOTRE compte —
+ssh-copy-id messie@sentinel-agentic-soc.local      # messie = exemple, mettez le vôtre
+# inventory.ini : ansible_user=<votre_compte> + ansible_become=true (déjà par défaut)
+# L'élévation passe par sudo → ajoutez --ask-become-pass à l'exécution
+# (sauf sudo NOPASSWD). Accès par mot de passe SSH : ajoutez aussi --ask-pass + sshpass.
 
 ansible sentinel_fleet -m ping           # doit répondre « pong »
 ansible-playbook site.yml                 # inventory.ini pris par défaut (ansible.cfg)

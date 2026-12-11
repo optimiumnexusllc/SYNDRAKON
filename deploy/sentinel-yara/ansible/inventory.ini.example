@@ -18,6 +18,9 @@ sentinel_manager
 sentinel_agents
 
 [sentinel_fleet:vars]
-ansible_user=root
-# ansible_ssh_private_key_file=~/.ssh/anssi
-# ansible_become=true
+# Compte SSH présent sur les hôtes (souvent PAS root) — remplacez par le vôtre.
+ansible_user=messie
+# Élévation via sudo pour écrire dans /var/ossec et installer les paquets.
+# Ajoutez --ask-become-pass à l'exécution (sauf si sudo NOPASSWD).
+ansible_become=true
+# ansible_ssh_private_key_file=~/.ssh/id_ed25519
