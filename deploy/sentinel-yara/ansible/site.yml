@@ -18,3 +18,18 @@
   become: true
   roles:
     - yara_agent
+
+- name: SENTINEL — vérification du déploiement (manager + agents)
+  hosts: sentinel_fleet
+  become: true
+  tasks:
+    - name: Lancer syndrakon-verify
+      ansible.builtin.command: "/usr/local/bin/syndrakon-verify --fim-dir {{ fim_directory }}"
+      environment:
+        TERM: dumb
+      register: verify_out
+      changed_when: false
+      failed_when: false
+    - name: Afficher le rapport de vérification
+      ansible.builtin.debug:
+        var: verify_out.stdout_lines

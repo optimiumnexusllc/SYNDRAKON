@@ -26,11 +26,20 @@ Le playbook consomme ces artefacts (déjà copiés dans les rôles).
 
 ## 2. Déployer sur toute la flotte (Ansible)
 
+> Si vous avez lancé `update.sh` en `sudo`, le dossier appartient à root.
+> Rendez-le éditable d'abord : `sudo chown -R "$USER":"$USER" deploy/sentinel-yara`.
+
 ```bash
 cd deploy/sentinel-yara/ansible
-cp inventory.ini.example inventory.ini   # renseignez vos hôtes
+cp inventory.ini.example inventory.ini   # renseignez vos hôtes + user SSH
+ansible -i inventory.ini sentinel_fleet -m ping   # test de connectivité (optionnel)
 ansible-playbook -i inventory.ini site.yml
+# Auth SSH par mot de passe ? ajoutez : --ask-pass --ask-become-pass
+# (et installez sshpass : sudo apt install -y sshpass)
 ```
+
+Le playbook installe aussi `syndrakon-verify` et `syndrakon-eicar` dans
+`/usr/local/bin` sur chaque hôte, et affiche le rapport de vérification à la fin.
 
 - **Manager** : décodeurs + règles YARA (groupe `yara`, IDs 108000-108002) +
   règles de logs Sigma→XML + commande/active-response `syndrakon_yara`
@@ -40,16 +49,20 @@ ansible-playbook -i inventory.ini site.yml
 
 ## 3. Vérifier ce qui est chargé
 
+Le playbook lance déjà la vérification à la fin. Pour la relancer à la demande,
+**sur le manager ou un agent** (pas sur la machine de contrôle) :
+
 ```bash
-sudo ./verify_sentinel.sh --fim-dir /var/malware-test
+sudo syndrakon-verify            # installé par le playbook dans /usr/local/bin
 ```
 Auto-détecte manager/agent et liste, en une passe, ce qui est `OK` et ce qui
 `MANQUE` (règles, décodeurs, active-response, FIM, binaire yara, jq, .yar…).
 
 ## 4. Prouver la détection de bout en bout
 
+**Sur un agent** :
 ```bash
-sudo ./eicar_test.sh --fim-dir /var/malware-test     # sur un agent
+sudo syndrakon-eicar
 ```
 Dépose un fichier **EICAR** (standard, inoffensif), attend l'active-response et
 confirme l'alerte YARA. L'alerte apparaît ensuite dans **Malware Detection**

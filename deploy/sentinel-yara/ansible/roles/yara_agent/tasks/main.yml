@@ -51,3 +51,12 @@
     path: "{{ fim_directory }}"
     state: directory
     mode: "0755"
+
+- name: Installer les scripts de vérification et de test sur l'agent
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "0755"
+  loop:
+    - { src: "verify_sentinel.sh", dest: "/usr/local/bin/syndrakon-verify" }
+    - { src: "eicar_test.sh", dest: "/usr/local/bin/syndrakon-eicar" }

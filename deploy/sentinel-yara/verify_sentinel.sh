@@ -10,7 +10,7 @@ OSSEC="${OSSEC_DIR:-/var/ossec}"
 FIM_DIR="/var/malware-test"
 [ "${1:-}" = "--fim-dir" ] && FIM_DIR="${2:-$FIM_DIR}"
 
-G="\033[0;32m"; R="\033[0;31m"; Y="\033[0;33m"; N="\033[0m"
+if [ -t 1 ]; then G="\033[0;32m"; R="\033[0;31m"; Y="\033[0;33m"; N="\033[0m"; else G=""; R=""; Y=""; N=""; fi
 fail=0
 ok()   { echo -e "  ${G}OK${N}   $1"; }
 miss() { echo -e "  ${R}MANQUE${N} $1"; fail=1; }

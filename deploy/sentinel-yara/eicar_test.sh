@@ -10,7 +10,7 @@ set -u
 OSSEC="${OSSEC_DIR:-/var/ossec}"
 FIM_DIR="/var/malware-test"
 [ "${1:-}" = "--fim-dir" ] && FIM_DIR="${2:-$FIM_DIR}"
-G="\033[0;32m"; R="\033[0;31m"; N="\033[0m"
+if [ -t 1 ]; then G="\033[0;32m"; R="\033[0;31m"; N="\033[0m"; else G=""; R=""; N=""; fi
 
 AR_LOG="$OSSEC/logs/active-responses.log"
 TARGET="$FIM_DIR/eicar_syndrakon_test.txt"
