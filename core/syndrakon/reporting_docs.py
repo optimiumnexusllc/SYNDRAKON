@@ -442,6 +442,8 @@ def compliance_report(graph: AttackSurfaceGraph, scope: Scope, *, brand=None,
              "\n## Couverture des contrôles (ATT&CK → CSF)"]
         for fid, d in sorted(funcs.items()):
             o.append(f"- **{fid} {d['name']}** : {', '.join(sorted(d['subs']))}")
+        o.append("\n## Plan de remédiation priorisé")
+        o += [f"- **{p}** — {a}" for p, a in contextual_recommendations(graph, scope)]
         return "\n".join(o)
 
     func_rows = "".join(
@@ -477,6 +479,10 @@ def compliance_report(graph: AttackSurfaceGraph, scope: Scope, *, brand=None,
  <section><h2>Findings vs SLA</h2>
   <table><thead><tr><th>Sév.</th><th>Vulnérabilité</th><th>Cible</th><th>Statut</th><th>SLA</th></tr></thead>
    <tbody>{sla_rows}</tbody></table></section>
+ <section><h2>Plan de remédiation priorisé</h2>
+  <table><thead><tr><th>Priorité</th><th>Action</th></tr></thead><tbody>
+  {''.join(f'<tr><td><b>{_esc(p)}</b></td><td>{_esc(a)}</td></tr>' for p, a in contextual_recommendations(graph, scope))}
+  </tbody></table></section>
  <section><h2>Déclaration</h2>
   <p class=muted>Ce document présente la posture de conformité dérivée de l'engagement, mappée sur
   {_esc(framework)} à partir des techniques MITRE ATT&CK observées. Il constitue une aide à la
@@ -490,6 +496,80 @@ def _sla_for(sev: Severity) -> str:
             Severity.LOW: "180 j", Severity.INFO: "—"}[sev]
 
 
+# MITRE ATT&CK technique observée → contrôle concret recommandé.
+_TECH_CONTROL = {
+    "T1190": "durcir et corriger le service exposé (patch, requêtes paramétrées, WAF devant l'application)",
+    "T1552.005": "forcer IMDSv2 et filtrer l'accès sortant vers l'API de métadonnées (169.254.169.254)",
+    "T1552.001": "révoquer et faire tourner les secrets exposés, les stocker en coffre et activer le scan de secrets en CI",
+    "T1595": "réduire la surface exposée et appliquer rate-limiting + durcissement des bannières",
+    "T1572": "segmenter le réseau et inspecter le trafic sortant pour couper le tunneling",
+    "T1021": "imposer le MFA et restreindre les services distants (RDP/SSH) aux comptes nécessaires",
+    "T1071.001": "détecter les balises C2 et filtrer le DNS/HTTP sortant",
+    "T1059": "restreindre les interpréteurs et journaliser la création de processus (Sysmon, AppLocker/WDAC)",
+    "T1055": "déployer un EDR avec protection mémoire contre l'injection de processus",
+}
+
+
+def contextual_recommendations(graph: AttackSurfaceGraph, scope: Scope) -> list[tuple[str, str]]:
+    """Recommandations priorisées dérivées des findings réels de l'engagement.
+
+    Chaque engagement produit des recommandations distinctes : vulnérabilités
+    nommées avec leur cible/CVSS/SLA, techniques ATT&CK réellement observées,
+    couverture de remédiation et état du périmètre. Rien de générique.
+    """
+    findings = _sorted_findings(graph)
+    recs: list[tuple[str, str]] = []
+
+    # P1 — vulnérabilités critiques/élevées nommées (cible, CVSS, contrôle)
+    urgent = [f for f in findings if f.severity >= Severity.HIGH
+              and f.status != FindingStatus.FALSE_POSITIVE]
+    cited: set[str] = set()
+    for f in urgent[:3]:
+        tech = technique_for_finding(f)
+        cvss = f" · CVSS {f.cvss}" if f.cvss else ""
+        ctl = _TECH_CONTROL.get(tech[0]) if tech else None
+        if tech:
+            cited.add(tech[0])
+        extra = f" — {ctl}" if ctl else ""
+        recs.append((f"P1 · SLA {_sla_for(f.severity)}",
+                     f"Corriger « {f.title} » sur {f.target}{cvss}{extra}."))
+
+    # P2 — techniques ATT&CK observées non déjà couvertes par un P1
+    cov = attack_coverage(graph)
+    for tid in sorted(cov):
+        if tid in cited:
+            continue
+        ctl = _TECH_CONTROL.get(tid)
+        if ctl:
+            recs.append(("P2 · Détection & durcissement",
+                         f"{tid} ({cov[tid]['name']}) observé : {ctl}."))
+
+    # P2 — couverture de remédiation
+    total = len(findings)
+    remediated = sum(1 for f in findings
+                     if f.status in (FindingStatus.REMEDIATION_READY, FindingStatus.FALSE_POSITIVE))
+    if total and remediated < total:
+        pct = round(100 * remediated / total)
+        recs.append(("P2 · Suivi",
+                     f"Clôturer le backlog de remédiation : {remediated}/{total} findings traités ({pct}%)."))
+
+    # P3 — gouvernance du périmètre
+    if scope.violations:
+        recs.append(("P3 · Gouvernance",
+                     f"{len(scope.violations)} tentative(s) hors périmètre bloquée(s) par le garde-fou — "
+                     "revalider le périmètre autorisé avec le commanditaire."))
+
+    if not recs:
+        recs.append(("Posture saine",
+                     "Aucun finding exploitable : maintenir la surveillance et rejouer les détections "
+                     "(boucle purple) pour confirmer l'absence d'angle mort."))
+    else:
+        recs.append(("P3 · Durable",
+                     "Versionner les règles de détection fournies (Sigma/YARA) et les intégrer au "
+                     "pipeline de détection-as-code (CI) pour prévenir la régression."))
+    return recs
+
+
 # ----------------------------------------------------------------------------
 # 3) Synthèse exécutive
 # ----------------------------------------------------------------------------
@@ -500,11 +580,14 @@ def executive_summary(graph: AttackSurfaceGraph, scope: Scope, *, brand=None, fm
     top = findings[:5]
     posture = ("CRITIQUE" if sev["critical"] else "À RISQUE" if sev["high"]
                else "MODÉRÉE" if sev["medium"] else "SAINE")
+    recs = contextual_recommendations(graph, scope)
     if fmt == "md":
         o = [f"# Synthèse exécutive — {scope.engagement_id}\n",
              f"\n**Posture : {posture}** · {counts['findings']} findings "
              f"(🔴 {sev['critical']} · 🟠 {sev['high']})\n", "\n## Risques prioritaires"]
         o += [f"- {_SEV_FR[f.severity]} — {f.title} (`{f.target}`)" for f in top] or ["- aucun"]
+        o.append("\n## Recommandations")
+        o += [f"- **{p}** — {a}" for p, a in recs]
         return "\n".join(o)
     top_rows = "".join(
         f"<tr><td>{_sev_badge(f.severity)}</td><td>{_esc(f.title)}</td>"
@@ -516,10 +599,10 @@ def executive_summary(graph: AttackSurfaceGraph, scope: Scope, *, brand=None, fm
    {sev['critical']} critiques, {sev['high']} élevés · {len(scope.violations)} tentatives hors périmètre bloquées.</p></div></section>
  <section><h2>Risques prioritaires</h2>
   <table><thead><tr><th>Sév.</th><th>Risque</th><th>Cible</th></tr></thead><tbody>{top_rows}</tbody></table></section>
- <section><h2>Recommandations</h2><ul>
-  <li>Traiter d'abord les findings critiques/élevés selon les SLA (7 j / 30 j).</li>
-  <li>Rejouer les détections (boucle purple) pour fermer les angles morts.</li>
-  <li>Suivre la remédiation via le backlog priorisé jusqu'à clôture.</li></ul></section>"""
+ <section><h2>Recommandations</h2>
+  <table><thead><tr><th>Priorité</th><th>Action</th></tr></thead><tbody>
+  {''.join(f'<tr><td><b>{_esc(p)}</b></td><td>{_esc(a)}</td></tr>' for p, a in recs)}
+  </tbody></table></section>"""
     return _shell(title="Synthèse exécutive", subtitle=scope.engagement_id,
                   kind_label="Direction", body=body, brand=brand)
 
@@ -555,7 +638,11 @@ def engagement_report(graph: AttackSurfaceGraph, scope: Scope, *, brand=None) ->
  <section><h2>Couverture MITRE ATT&CK</h2><div>{cov_html}</div></section>
  <section><h2>Findings</h2>
   <table><thead><tr><th>Sév.</th><th>Vulnérabilité</th><th>Cible</th><th>Moteur</th><th>ATT&CK</th><th>CVSS</th><th>Statut</th></tr></thead>
-   <tbody>{''.join(rows) or '<tr><td colspan=7 class=muted>Aucun finding.</td></tr>'}</tbody></table></section>"""
+   <tbody>{''.join(rows) or '<tr><td colspan=7 class=muted>Aucun finding.</td></tr>'}</tbody></table></section>
+ <section><h2>Recommandations priorisées</h2>
+  <table><thead><tr><th>Priorité</th><th>Action</th></tr></thead><tbody>
+  {''.join(f'<tr><td><b>{_esc(p)}</b></td><td>{_esc(a)}</td></tr>' for p, a in contextual_recommendations(graph, scope))}
+  </tbody></table></section>"""
     return _shell(title="Rapport d'engagement", subtitle=scope.engagement_id,
                   kind_label="Engagement", body=body, brand=brand)
 
@@ -846,8 +933,11 @@ def _hunt_reco_html(m: dict) -> str:
         recs.append(("P1 — Immédiat", "Isoler les hôtes/comptes concernés, collecter les artefacts (Module 1) "
                      "et lancer la réponse à incident (NIST SP 800-61)."))
     if m["techniques"]:
-        recs.append(("P2 — Court terme", "Déployer les règles de détection (Sigma + YARA) dans le SIEM/EDR et "
-                     "vérifier la couverture ATT&CK sur l'ensemble de la flotte (chasse à l'échelle)."))
+        obs = ", ".join(sorted(m["techniques"]))
+        ctl = next((_TECH_CONTROL[t] for t in sorted(m["techniques"]) if t in _TECH_CONTROL), None)
+        extra = f" En durcissement ciblé : {ctl}." if ctl else ""
+        recs.append(("P2 — Court terme", f"Déployer les règles Sigma + YARA (SIEM/EDR) pour {obs} et "
+                     f"vérifier la couverture ATT&CK sur l'ensemble de la flotte (chasse à l'échelle).{extra}"))
     recs.append(("P3 — Durable", "Capitaliser : baseline des artefacts légitimes, règles versionnées, "
                  "et planification de la chasse en continu."))
     body = "".join(f"<tr><td><b>{_esc(p)}</b></td><td>{_esc(a)}</td></tr>" for p, a in recs)
