@@ -1,0 +1,7 @@
+<!-- SYNDRAKON — FIM temps réel pour déclencher YARA (agent.conf du groupe) -->
+<agent_config>
+  <syscheck>
+    <disabled>no</disabled>
+    <directories realtime="yes" check_all="yes" report_changes="yes">/var/malware-test</directories>
+  </syscheck>
+</agent_config>

@@ -1,0 +1,10 @@
+<!-- SYNDRAKON — décodeur YARA pour SENTINEL-AGENTIC-SOC -->
+<decoder name="syndrakon_yara">
+  <prematch>wazuh-yara:</prematch>
+</decoder>
+
+<decoder name="syndrakon_yara_result">
+  <parent>syndrakon_yara</parent>
+  <regex>wazuh-yara: (\S+) - Scan result: (\S+) (\S+)</regex>
+  <order>log_type, yara_rule, yara_scanned_file</order>
+</decoder>

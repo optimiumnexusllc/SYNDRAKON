@@ -453,6 +453,22 @@ def cmd_report(s: Settings, fmt: str, kind: str = "engagement") -> int:
     return 0
 
 
+def cmd_deploy_kit(out: str, mon_dir: str) -> int:
+    from .deploy_rules import full_kit
+    d = Path(out)
+    d.mkdir(parents=True, exist_ok=True)
+    kit = full_kit(mon_dir)
+    for name, content in kit.items():
+        (d / name).write_text(content, encoding="utf-8")
+    (d / "yara.sh").chmod(0o750)
+    print(f"Kit de déploiement SENTINEL écrit dans {d}/ ({len(kit)} fichiers) :")
+    for name in sorted(kit):
+        print(f"  - {name}")
+    print(f"\nDossier FIM surveillé : {mon_dir}")
+    print("Déploiement flotte : deploy/sentinel-yara/ansible/ (ansible-playbook site.yml)")
+    return 0
+
+
 def cmd_serve(host: str, port: int) -> int:
     import uvicorn
     uvicorn.run("syndrakon.api:app", host=host, port=port)
@@ -517,6 +533,10 @@ def main(argv: list[str] | None = None) -> int:
     ps = sub.add_parser("serve")
     ps.add_argument("--host", default="127.0.0.1")
     ps.add_argument("--port", type=int, default=8900)
+    pdk = sub.add_parser("deploy-kit")
+    pdk.add_argument("--out", default="deploy/sentinel-yara/kit")
+    pdk.add_argument("--fim-dir", default="/var/malware-test",
+                     help="dossier surveillé par le FIM (déclenche YARA)")
     sub.add_parser("mcp")
     args = p.parse_args(argv)
 
@@ -549,6 +569,9 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_token()
     if args.cmd == "appliance":
         return cmd_appliance(args.out, args.preview)
+    if args.cmd == "deploy-kit":
+        _hdr()
+        return cmd_deploy_kit(args.out, args.fim_dir)
 
     _hdr()
     s = Settings.load(args.config, profile=args.profile)

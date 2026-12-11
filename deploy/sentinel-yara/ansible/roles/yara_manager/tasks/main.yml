@@ -1,0 +1,69 @@
+---
+# Manager SENTINEL-AGENTIC-SOC : règles de logs, décodeurs/règles YARA,
+# active-response et FIM partagé.
+
+- name: Déposer les décodeurs YARA
+  ansible.builtin.copy:
+    src: 0910-syndrakon_yara_decoders.xml
+    dest: "{{ ossec_dir }}/etc/decoders/0910-syndrakon_yara_decoders.xml"
+    owner: "{{ ossec_user }}"
+    group: "{{ ossec_group }}"
+    mode: "0660"
+  notify: restart sentinel manager
+
+- name: Déposer les règles d'alerte YARA (groupe yara)
+  ansible.builtin.copy:
+    src: 0999-syndrakon_yara_rules.xml
+    dest: "{{ ossec_dir }}/etc/rules/0999-syndrakon_yara_rules.xml"
+    owner: "{{ ossec_user }}"
+    group: "{{ ossec_group }}"
+    mode: "0660"
+  notify: restart sentinel manager
+
+- name: Déposer les règles de logs SYNDRAKON (Sigma → XML)
+  ansible.builtin.copy:
+    src: 0999-syndrakon_rules.xml
+    dest: "{{ ossec_dir }}/etc/rules/0999-syndrakon_rules.xml"
+    owner: "{{ ossec_user }}"
+    group: "{{ ossec_group }}"
+    mode: "0660"
+  notify: restart sentinel manager
+
+- name: Déclarer la commande + l'active-response YARA (ossec.conf)
+  ansible.builtin.blockinfile:
+    path: "{{ ossec_dir }}/etc/ossec.conf"
+    marker: "<!-- {mark} SYNDRAKON YARA active-response -->"
+    insertbefore: "</ossec_config>"
+    block: "{{ lookup('file', role_path + '/files/manager-ossec-snippet.xml') }}"
+  notify: restart sentinel manager
+
+- name: S'assurer que la config partagée du groupe existe
+  ansible.builtin.file:
+    path: "{{ ossec_dir }}/etc/shared/{{ wazuh_agent_group }}"
+    state: directory
+    owner: "{{ ossec_user }}"
+    group: "{{ ossec_group }}"
+    mode: "0770"
+
+- name: Pousser le FIM temps réel vers les agents (config partagée du groupe)
+  ansible.builtin.blockinfile:
+    path: "{{ ossec_dir }}/etc/shared/{{ wazuh_agent_group }}/agent.conf"
+    create: true
+    owner: "{{ ossec_user }}"
+    group: "{{ ossec_group }}"
+    mode: "0660"
+    marker: "<!-- {mark} SYNDRAKON FIM YARA -->"
+    block: |
+      <agent_config>
+        <syscheck>
+          <disabled>no</disabled>
+          <directories realtime="yes" check_all="yes" report_changes="yes">{{ fim_directory }}</directories>
+        </syscheck>
+      </agent_config>
+  notify: restart sentinel manager
+
+- name: Vérifier la validité de la configuration (wazuh-logtest -t si présent)
+  ansible.builtin.command: "{{ ossec_dir }}/bin/wazuh-logtest -t"
+  register: logtest
+  changed_when: false
+  failed_when: false

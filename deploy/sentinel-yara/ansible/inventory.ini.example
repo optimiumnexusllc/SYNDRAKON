@@ -1,0 +1,19 @@
+# SYNDRAKON — inventaire SENTINEL-AGENTIC-SOC
+# Copiez en inventory.ini et adaptez IP/utilisateurs.
+
+[sentinel_manager]
+sentinel-mgr ansible_host=10.188.88.71
+
+[sentinel_agents]
+agent-win-01 ansible_host=10.188.88.80   # (Windows : voir README, section Windows)
+agent-lnx-01 ansible_host=10.188.88.81
+agent-lnx-02 ansible_host=10.188.88.82
+
+[sentinel_fleet:children]
+sentinel_manager
+sentinel_agents
+
+[sentinel_fleet:vars]
+ansible_user=root
+# ansible_ssh_private_key_file=~/.ssh/anssi
+# ansible_become=true

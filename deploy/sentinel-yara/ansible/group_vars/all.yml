@@ -1,0 +1,19 @@
+---
+# SYNDRAKON — déploiement YARA vers SENTINEL-AGENTIC-SOC (variables communes)
+
+# Racine d'installation de l'agent/manager SENTINEL (moteur Wazuh).
+ossec_dir: /var/ossec
+
+# Utilisateur/groupe propriétaire des fichiers SENTINEL (Wazuh 4.x).
+ossec_user: wazuh
+ossec_group: wazuh
+
+# Dossier surveillé par le FIM en temps réel : tout fichier ajouté/modifié y
+# déclenche un scan YARA. Doit correspondre au --fim-dir du `syndrakon deploy-kit`.
+fim_directory: /var/malware-test
+
+# Groupe d'agents dont la config partagée porte le bloc FIM (agent.conf).
+wazuh_agent_group: default
+
+# Chemin du binaire yara (où l'active-response l'appelle).
+yara_bin_dir: /usr/bin

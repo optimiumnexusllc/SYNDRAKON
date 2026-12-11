@@ -1,0 +1,340 @@
+title: PowerShell encodé lancé par une application bureautique
+id: a1f5c7e0-1059-4b2a-9c31-powershellenc01
+status: stable
+description: Interpréteur PowerShell invoqué avec une commande encodée/masquée, parent Office — chaîne maldoc.
+references:
+    - https://attack.mitre.org/techniques/T1059/001/
+author: SYNDRAKON — OPTIMIUM NEXUS
+date: 2026/12/10
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_img:
+        Image|endswith: '\\powershell.exe'
+    selection_flags:
+        CommandLine|contains:
+            - '-enc'
+            - '-EncodedCommand'
+            - '-w hidden'
+    selection_parent:
+        ParentImage|endswith:
+            - '\\winword.exe'
+            - '\\excel.exe'
+            - '\\outlook.exe'
+    condition: selection_img and selection_flags and selection_parent
+falsepositives:
+    - Scripts d'administration signés et connus (à mettre en liste blanche)
+level: high
+tags:
+    - attack.t1059.001
+    - attack.execution
+---
+title: Processus système exécuté hors de son répertoire canonique
+id: b2e6d8f1-1036-4c3b-8d42-masqueradepath1
+status: stable
+description: Un binaire portant un nom système (svchost, services, lsass) s'exécute depuis un chemin non standard.
+references:
+    - https://attack.mitre.org/techniques/T1036/005/
+author: SYNDRAKON — OPTIMIUM NEXUS
+date: 2026/12/10
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith:
+            - '\\svchost.exe'
+            - '\\services.exe'
+            - '\\lsass.exe'
+    filter_legit:
+        Image|startswith:
+            - 'C:\\Windows\\System32\\'
+            - 'C:\\Windows\\SysWOW64\\'
+    condition: selection and not filter_legit
+falsepositives:
+    - Aucun connu : un binaire système hors de System32 est anormal
+level: high
+tags:
+    - attack.t1036.005
+    - attack.defense_evasion
+---
+title: Exécution d'un binaire depuis un répertoire utilisateur/temporaire
+id: c3f7e9a2-1204-4d4c-9e53-userexecdrop01
+status: stable
+description: Exécution depuis Downloads, Temp, AppData ou ProgramData — typique d'une pièce jointe piégée.
+references:
+    - https://attack.mitre.org/techniques/T1204/002/
+author: SYNDRAKON — OPTIMIUM NEXUS
+date: 2026/12/10
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|contains:
+            - '\\Downloads\\'
+            - '\\AppData\\Local\\Temp\\'
+            - '\\Windows\\Temp\\'
+            - '\\ProgramData\\'
+    filter_legit:
+        Image|contains:
+            - '\\Windows Defender\\'
+            - '\\Program Files\\'
+            - '\\Microsoft\\Edge\\'
+            - '\\packages\\plugins\\'
+    condition: selection and not filter_legit
+falsepositives:
+    - Installeurs légitimes exécutés depuis Temp (à corréler à la signature)
+level: medium
+tags:
+    - attack.t1204.002
+    - attack.execution
+---
+title: Nouvelle clé Run pointant un binaire non signé
+id: d4a8fab3-1547-4e5d-af64-runkeyunsigned1
+status: stable
+description: Ajout d'une valeur dans une clé Run/RunOnce vers un binaire non signé hors des emplacements système.
+references:
+    - https://attack.mitre.org/techniques/T1547/001/
+author: SYNDRAKON — OPTIMIUM NEXUS
+date: 2026/12/10
+logsource:
+    category: registry_set
+    product: windows
+detection:
+    selection:
+        TargetObject|contains: '\\CurrentVersion\\Run'
+    filter_signed:
+        Details|startswith:
+            - 'C:\\Windows\\'
+            - 'C:\\Program Files'
+    condition: selection and not filter_signed
+falsepositives:
+    - Logiciels tiers légitimes au premier lancement
+level: high
+tags:
+    - attack.t1547.001
+    - attack.persistence
+---
+title: Installation de service vers un binaire non signé
+id: e5b9abc4-1543-4f6e-b075-svcunsigned001
+status: stable
+description: Création d'un service dont l'image pointe un dossier utilisateur (ProgramData, AppData, Temp).
+references:
+    - https://attack.mitre.org/techniques/T1543/003/
+author: SYNDRAKON — OPTIMIUM NEXUS
+date: 2026/12/10
+logsource:
+    product: windows
+    service: system
+detection:
+    selection:
+        EventID: 7045
+        ImagePath|contains:
+            - '\\ProgramData\\'
+            - '\\AppData\\'
+            - '\\Temp\\'
+    condition: selection
+falsepositives:
+    - Agents logiciels installés dans ProgramData (à mettre en liste blanche)
+level: high
+tags:
+    - attack.t1543.003
+    - attack.persistence
+---
+title: Tâche planifiée exécutant un binaire suspect
+id: f6caccd5-1053-4a7f-c186-schedtaskdrop01
+status: stable
+description: Création d'une tâche planifiée dont l'action pointe un dossier utilisateur ou temporaire.
+references:
+    - https://attack.mitre.org/techniques/T1053/005/
+author: SYNDRAKON — OPTIMIUM NEXUS
+date: 2026/12/10
+logsource:
+    product: windows
+    service: taskscheduler
+detection:
+    selection:
+        EventID: 106
+        TaskContent|contains:
+            - '\\ProgramData\\'
+            - '\\Temp\\'
+            - '/tmp/'
+    condition: selection
+falsepositives:
+    - Tâches de maintenance éditeur (à mettre en liste blanche)
+level: high
+tags:
+    - attack.t1053.005
+    - attack.persistence
+---
+title: Abonnement WMI permanent (persistance furtive)
+id: a7dbcde6-1546-4b8a-d297-wmisubscription
+status: stable
+description: Création d'un CommandLineEventConsumer / filtre WMI — persistance sans fichier.
+references:
+    - https://attack.mitre.org/techniques/T1546/003/
+author: SYNDRAKON — OPTIMIUM NEXUS
+date: 2026/12/10
+logsource:
+    product: windows
+    category: wmi_event
+detection:
+    selection:
+        Operation: 'Created'
+        Consumer|contains: 'CommandLineEventConsumer'
+    condition: selection
+falsepositives:
+    - Outils de gestion (SCCM, antivirus) créant des consommateurs WMI
+level: high
+tags:
+    - attack.t1546.003
+    - attack.persistence
+---
+title: Force brute SSH suivie d'une authentification réussie
+id: b8ecdef7-1110-4c9b-e3a8-sshbruteforce01
+status: stable
+description: Rafale d'échecs SSH depuis une même source, suivie d'un succès — intrusion probable.
+references:
+    - https://attack.mitre.org/techniques/T1110/001/
+author: SYNDRAKON — OPTIMIUM NEXUS
+date: 2026/12/10
+logsource:
+    product: linux
+    service: sshd
+detection:
+    selection_fail:
+        message|contains: 'Failed password'
+    selection_ok:
+        message|contains: 'Accepted password'
+    timeframe: 5m
+    condition: selection_fail | count() by src_ip > 10 and selection_ok
+falsepositives:
+    - Utilisateur ayant oublié son mot de passe puis réussi (corréler à l'IP source et à l'horaire)
+level: critical
+tags:
+    - attack.t1110.001
+    - attack.credential_access
+---
+title: Modification de authorized_keys (injection d'accès SSH)
+id: c9fdefa8-1098-4dac-f4b9-sshkeyinject001
+status: stable
+description: Écriture dans un fichier authorized_keys — porte dérobée d'accès.
+references:
+    - https://attack.mitre.org/techniques/T1098/004/
+author: SYNDRAKON — OPTIMIUM NEXUS
+date: 2026/12/10
+logsource:
+    product: linux
+    category: file_event
+detection:
+    selection:
+        TargetFilename|endswith: '/.ssh/authorized_keys'
+    filter_admin:
+        Image|endswith:
+            - '/usr/bin/ssh-copy-id'
+    condition: selection and not filter_admin
+falsepositives:
+    - Déploiement légitime de clés par un outil d'orchestration
+level: high
+tags:
+    - attack.t1098.004
+    - attack.persistence
+---
+title: Élévation via SUID ou sudo anormal
+id: dafeabb9-1548-4ebd-a5ca-suidsudoabuse01
+status: stable
+description: Exécution sudo vers un shell par un compte de service, ou binaire SUID non standard.
+references:
+    - https://attack.mitre.org/techniques/T1548/003/
+author: SYNDRAKON — OPTIMIUM NEXUS
+date: 2026/12/10
+logsource:
+    product: linux
+    service: sudo
+detection:
+    selection:
+        message|contains: 'COMMAND=/bin/bash'
+        message|contains: 'USER=root'
+    condition: selection
+falsepositives:
+    - Administrateurs ouvrant un shell root légitimement
+level: high
+tags:
+    - attack.t1548.003
+    - attack.privilege_escalation
+---
+title: Profil C2 HTTP (URIs et user-agents suspects)
+id: ebafbcca-1071-4fce-b6db-c2httpbeacon01
+status: stable
+description: Requêtes vers des URIs de C2 connues ou avec un user-agent anormal (MSIE 6.0, powershell, python).
+references:
+    - https://attack.mitre.org/techniques/T1071/001/
+author: SYNDRAKON — OPTIMIUM NEXUS
+date: 2026/12/10
+logsource:
+    category: proxy
+detection:
+    selection_uri:
+        c-uri|contains:
+            - '/admin/get.php'
+            - '/news.php'
+            - '/login/process.php'
+    selection_ua:
+        c-useragent|contains:
+            - 'MSIE 6.0'
+            - 'powershell'
+            - 'python-requests'
+    condition: selection_uri or selection_ua
+falsepositives:
+    - Vieux clients légitimes au user-agent obsolète (rare)
+level: high
+tags:
+    - attack.t1071.001
+    - attack.command_and_control
+---
+title: Balise C2 — connexions régulières à faible gigue
+id: fcbacddb-1573-4adf-c7ec-beaconregular01
+status: stable
+description: Connexions périodiques (intervalle quasi constant, taille stable) vers une même destination — beaconing.
+references:
+    - https://attack.mitre.org/techniques/T1573/001/
+author: SYNDRAKON — OPTIMIUM NEXUS
+date: 2026/12/10
+logsource:
+    category: network_connection
+detection:
+    selection:
+        dst_port:
+            - 443
+            - 80
+    timeframe: 1h
+    condition: selection | count() by dst_ip > 10
+falsepositives:
+    - Services légitimes à rappel régulier (mises à jour, télémétrie) — à mettre en liste blanche par destination
+level: high
+tags:
+    - attack.t1573.001
+    - attack.command_and_control
+---
+title: Canal C2 via service web légitime détourné
+id: adcbdeec-1102-4be0-d8fd-webservicec201
+status: stable
+description: Trafic vers un service web public utilisé comme relais C2.
+references:
+    - https://attack.mitre.org/techniques/T1102/002/
+author: SYNDRAKON — OPTIMIUM NEXUS
+date: 2026/12/10
+logsource:
+    category: proxy
+detection:
+    selection:
+        c-useragent|contains: 'empire'
+    condition: selection
+falsepositives:
+    - Aucun connu
+level: high
+tags:
+    - attack.t1102.002
+    - attack.command_and_control

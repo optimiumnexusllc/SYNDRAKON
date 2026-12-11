@@ -1,0 +1,46 @@
+<!--
+  SYNDRAKON — règles de détection pour SENTINEL-AGENTIC-SOC (moteur Wazuh)
+  Déposez ce fichier comme règle custom (/var/ossec/etc/rules/) ou via
+  l'API : PUT /rules/files/0999-syndrakon_rules.xml, puis rechargez le manager.
+  Ajustez les if_group / SID et les noms de champs à votre environnement.
+-->
+<group name="syndrakon,detection_as_code,">
+
+  <rule id="100910" level="12">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.parentImage" type="pcre2">(?i)\\(winword|excel|outlook)\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(-enc|-encodedcommand|-w hidden)</field>
+    <description>SYNDRAKON: PowerShell encode lance par une application Office</description>
+    <mitre><id>T1059.001</id></mitre>
+  </rule>
+
+  <rule id="100911" level="12">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(svchost|services|lsass)\.exe$</field>
+    <field name="win.eventdata.image" negate="yes" type="pcre2">(?i)^C:\\Windows\\System32\\</field>
+    <description>SYNDRAKON: Processus systeme execute hors de System32 (masquerading)</description>
+    <mitre><id>T1036.005</id></mitre>
+  </rule>
+
+  <rule id="100912" level="10">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(Downloads|Temp|AppData\\Local\\Temp|ProgramData)\\</field>
+    <description>SYNDRAKON: Execution depuis un repertoire utilisateur/temporaire</description>
+    <mitre><id>T1204.002</id></mitre>
+  </rule>
+
+  <rule id="100913" level="12" frequency="8" timeframe="120">
+    <if_matched_sid>5760</if_matched_sid>
+    <same_source_ip />
+    <description>SYNDRAKON: Force brute SSH (rafale d'echecs depuis une meme source)</description>
+    <mitre><id>T1110.001</id></mitre>
+  </rule>
+
+  <rule id="100914" level="12">
+    <if_sid>5716</if_sid>
+    <match>Accepted password</match>
+    <description>SYNDRAKON: Connexion SSH reussie apres force brute (a correler avec 100913)</description>
+    <mitre><id>T1110.001</id></mitre>
+  </rule>
+
+</group>

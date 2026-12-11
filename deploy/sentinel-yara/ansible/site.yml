@@ -1,0 +1,20 @@
+---
+# SYNDRAKON — déploie l'intégration YARA sur toute la flotte SENTINEL-AGENTIC-SOC.
+#
+#   ansible-playbook -i inventory.ini site.yml
+#
+# Manager  : décodeurs + règles YARA + règles Sigma→XML + commande/active-response
+#            + bloc FIM dans la config partagée du groupe.
+# Agents   : binaire yara + jq, dépôt de syndrakon.yar et yara.sh, dossier surveillé.
+
+- name: SENTINEL — manager (règles, décodeurs, active-response, FIM partagé)
+  hosts: sentinel_manager
+  become: true
+  roles:
+    - yara_manager
+
+- name: SENTINEL — agents (yara, jq, .yar, active-response)
+  hosts: sentinel_agents
+  become: true
+  roles:
+    - yara_agent

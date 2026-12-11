@@ -1,0 +1,5 @@
+---
+- name: restart sentinel manager
+  ansible.builtin.service:
+    name: wazuh-manager
+    state: restarted

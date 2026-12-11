@@ -367,10 +367,27 @@ def all_sigma() -> str:
 
 
 def all_yara() -> str:
-    """Toutes les règles YARA de production, concaténées (fichier .yar déployable)."""
+    """Toutes les règles YARA de production, concaténées (fichier .yar déployable).
+
+    Déduplique par identifiant de règle : une même signature YARA peut être
+    référencée par plusieurs techniques, mais YARA refuse les identifiants
+    dupliqués dans un fichier.
+    """
+    import re
     header = ('/*\n * SYNDRAKON — jeu de règles YARA de production\n'
               ' * À déployer sur les agents SENTINEL-AGENTIC-SOC (FIM + active-response).\n */\n\n')
-    return header + "\n\n".join(r["yara"] for r in RULES.values() if r.get("yara"))
+    blocks, seen = [], set()
+    for r in RULES.values():
+        y = r.get("yara")
+        if not y:
+            continue
+        m = re.search(r"rule\s+(\w+)", y)
+        name = m.group(1) if m else y
+        if name in seen:
+            continue
+        seen.add(name)
+        blocks.append(y)
+    return header + "\n\n".join(blocks)
 
 
 def rules_for(techniques: list[str]) -> list[dict]:

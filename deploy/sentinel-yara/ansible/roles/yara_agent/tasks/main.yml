@@ -1,0 +1,53 @@
+---
+# Agent SENTINEL-AGENTIC-SOC (Linux) : binaire YARA, jq, signatures et
+# script active-response. Le FIM arrive par la config partagée du groupe.
+
+- name: Installer yara + jq (Debian/Ubuntu)
+  ansible.builtin.apt:
+    name: [yara, jq]
+    state: present
+    update_cache: true
+  when: ansible_os_family == "Debian"
+
+- name: Installer yara + jq (RHEL/CentOS/Rocky)
+  ansible.builtin.yum:
+    name: [yara, jq]
+    state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Localiser le binaire yara
+  ansible.builtin.command: which yara
+  register: yara_which
+  changed_when: false
+
+- name: Créer le dossier des règles YARA
+  ansible.builtin.file:
+    path: "{{ ossec_dir }}/active-response/bin/yara/rules"
+    state: directory
+    owner: root
+    group: "{{ ossec_group }}"
+    mode: "0750"
+
+- name: Déposer les signatures SYNDRAKON (.yar)
+  ansible.builtin.copy:
+    src: syndrakon.yar
+    dest: "{{ ossec_dir }}/active-response/bin/yara/rules/syndrakon.yar"
+    owner: root
+    group: "{{ ossec_group }}"
+    mode: "0640"
+  notify: restart sentinel agent
+
+- name: Déposer le script active-response yara.sh
+  ansible.builtin.copy:
+    src: yara.sh
+    dest: "{{ ossec_dir }}/active-response/bin/yara.sh"
+    owner: root
+    group: "{{ ossec_group }}"
+    mode: "0750"
+  notify: restart sentinel agent
+
+- name: Créer le dossier surveillé par le FIM
+  ansible.builtin.file:
+    path: "{{ fim_directory }}"
+    state: directory
+    mode: "0755"

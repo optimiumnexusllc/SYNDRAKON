@@ -69,6 +69,158 @@ WAZUH_RULES_XML = """<!--
 </group>
 """
 
+# --------------------------------------------------------------------------- #
+#  Intégration YARA côté agents (active-response déclenché par le FIM)          #
+#  Source unique : ces artefacts sont déployés tels quels par le playbook       #
+#  Ansible (deploy/sentinel-yara) et par `syndrakon deploy-kit`.                #
+# --------------------------------------------------------------------------- #
+
+# Script active-response exécuté SUR L'AGENT (basé sur l'intégration YARA Wazuh).
+YARA_AR_SCRIPT = """#!/bin/bash
+# SYNDRAKON / SENTINEL-AGENTIC-SOC — active-response YARA (agent)
+# Déclenché par le FIM à l'ajout/modification d'un fichier : scanne le fichier
+# et écrit chaque correspondance dans active-responses.log (lue par le manager).
+
+read INPUT_JSON
+FILENAME=$(echo "$INPUT_JSON" | jq -r .parameters.alert.syscheck.path)
+YARA_PATH=$(echo "$INPUT_JSON" | jq -r .parameters.extra_args[1])
+YARA_RULES=$(echo "$INPUT_JSON" | jq -r .parameters.extra_args[3])
+LOG_FILE="/var/ossec/logs/active-responses.log"
+
+# Attendre la fin d'écriture du fichier.
+size=0
+actual_size=$(stat -c %s "${FILENAME}" 2>/dev/null)
+while [ "${size}" != "${actual_size}" ]; do
+    sleep 1
+    size=${actual_size}
+    actual_size=$(stat -c %s "${FILENAME}" 2>/dev/null)
+done
+
+if [[ "$FILENAME" == "null" ]] || [[ "$YARA_PATH" == "null" ]] || [[ "$YARA_RULES" == "null" ]]; then
+    echo "wazuh-yara: ERROR - Argument manquant (active-response)." >> "${LOG_FILE}"
+    exit 1
+fi
+
+yara_output="$("${YARA_PATH}"/yara -w -r "$YARA_RULES" "$FILENAME")"
+if [[ "$yara_output" != "" ]]; then
+    while read -r line; do
+        echo "wazuh-yara: INFO - Scan result: $line" >> "${LOG_FILE}"
+    done <<< "$yara_output"
+fi
+exit 0
+"""
+
+# Décodeur SUR LE MANAGER — interprète la sortie de l'active-response.
+YARA_DECODERS_XML = """<!-- SYNDRAKON — décodeur YARA pour SENTINEL-AGENTIC-SOC -->
+<decoder name="syndrakon_yara">
+  <prematch>wazuh-yara:</prematch>
+</decoder>
+
+<decoder name="syndrakon_yara_result">
+  <parent>syndrakon_yara</parent>
+  <regex>wazuh-yara: (\\S+) - Scan result: (\\S+) (\\S+)</regex>
+  <order>log_type, yara_rule, yara_scanned_file</order>
+</decoder>
+"""
+
+# Règles d'alerte SUR LE MANAGER — groupe `yara` (visible dans Malware Detection).
+YARA_ALERT_RULES_XML = """<!-- SYNDRAKON — règles d'alerte YARA pour SENTINEL-AGENTIC-SOC -->
+<group name="syndrakon,yara,">
+
+  <rule id="108000" level="0">
+    <decoded_as>syndrakon_yara</decoded_as>
+    <description>SYNDRAKON: regroupement des événements YARA</description>
+  </rule>
+
+  <rule id="108001" level="12">
+    <if_sid>108000</if_sid>
+    <match>wazuh-yara: INFO - Scan result: </match>
+    <description>SYNDRAKON: fichier malveillant détecté par YARA — règle $(yara_rule) sur $(yara_scanned_file)</description>
+    <group>yara,</group>
+  </rule>
+
+  <rule id="108002" level="5">
+    <if_sid>108000</if_sid>
+    <match>wazuh-yara: ERROR - </match>
+    <description>SYNDRAKON: erreur de l'active-response YARA</description>
+    <group>yara,</group>
+  </rule>
+
+</group>
+"""
+
+# Bloc à ajouter à l'ossec.conf DU MANAGER : commande + active-response.
+# Déclenché par les règles FIM 550 (modif) et 554 (ajout).
+MANAGER_OSSEC_SNIPPET = """<!-- SYNDRAKON — active-response YARA (à ajouter dans l'ossec.conf du manager) -->
+<ossec_config>
+  <command>
+    <name>syndrakon_yara</name>
+    <executable>yara.sh</executable>
+    <extra_args>-yara_path /usr/bin -yara_rules /var/ossec/active-response/bin/yara/rules/syndrakon.yar</extra_args>
+    <timeout_allowed>no</timeout_allowed>
+  </command>
+
+  <active-response>
+    <command>syndrakon_yara</command>
+    <location>local</location>
+    <rules_id>550,554</rules_id>
+  </active-response>
+</ossec_config>
+"""
+
+# Bloc FIM pour la config partagée des agents (agent.conf du groupe).
+# {MON_DIR} est remplacé par le dossier surveillé (Ansible : fim_directory).
+AGENT_FIM_SNIPPET = """<!-- SYNDRAKON — FIM temps réel pour déclencher YARA (agent.conf du groupe) -->
+<agent_config>
+  <syscheck>
+    <disabled>no</disabled>
+    <directories realtime="yes" check_all="yes" report_changes="yes">{MON_DIR}</directories>
+  </syscheck>
+</agent_config>
+"""
+
+# Règle de test EICAR (fichier standard inoffensif) — pour prouver la chaîne
+# de bout en bout. Ajoutée au .yar déployé, pas au jeu de production.
+_YARA_EICAR_RULE = r'''
+rule SYNDRAKON_EICAR_Test
+{
+    meta:
+        author = "SYNDRAKON — OPTIMIUM NEXUS"
+        description = "Fichier de test EICAR — validation inoffensive de la chaine de detection"
+        reference = "https://www.eicar.org/download-anti-malware-testfile/"
+        severity = "info"
+    strings:
+        $eicar = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+    condition:
+        $eicar
+}
+'''
+
+
+def agent_yar() -> str:
+    """Le .yar déployé sur les agents : règles de production + test EICAR."""
+    return all_yara().rstrip() + "\n" + _YARA_EICAR_RULE
+
+
+def yara_integration_kit(mon_dir: str = "/var/malware-test") -> dict[str, str]:
+    """Artefacts d'intégration YARA (agents + manager), prêts à déployer."""
+    return {
+        "yara.sh": YARA_AR_SCRIPT,
+        "syndrakon.yar": agent_yar(),
+        "0910-syndrakon_yara_decoders.xml": YARA_DECODERS_XML,
+        "0999-syndrakon_yara_rules.xml": YARA_ALERT_RULES_XML,
+        "manager-ossec-snippet.xml": MANAGER_OSSEC_SNIPPET,
+        "agent-fim-snippet.xml": AGENT_FIM_SNIPPET.replace("{MON_DIR}", mon_dir),
+    }
+
+
+def full_kit(mon_dir: str = "/var/malware-test") -> dict[str, str]:
+    """Kit complet : règles de logs (Sigma→XML) + intégration YARA + doc."""
+    kit = dict(deploy_bundle())
+    kit.update(yara_integration_kit(mon_dir))
+    return kit
+
+
 _README = """# Déploiement des règles SYNDRAKON vers SENTINEL-AGENTIC-SOC
 
 Trois fichiers :
@@ -89,20 +241,32 @@ curl -k -X PUT "https://<sentinel>:55000/manager/restart" -H "Authorization: Bea
 ```
 (ou posez le fichier dans /var/ossec/etc/rules/ — approche « Ruleset as Code ».)
 
-## 2. Signatures YARA — sur les AGENTS
-YARA s'exécute en active-response déclenché par le FIM. Sur chaque agent :
-```bash
-# Linux
-cp syndrakon.yar /var/ossec/active-response/bin/yara/rules/syndrakon.yar
-# Windows : ...\\ossec-agent\\active-response\\bin\\yara\\rules\\
-```
-Configurez FIM + la commande/active-response `yara` (voir doc SENTINEL « FIM & YARA »).
-Pour une flotte : diffusez le `.yar` via votre gestion de configuration (Ansible,
-config partagée des groupes d'agents).
+## 2. Signatures YARA — sur les AGENTS (automatisé)
+YARA s'exécute en active-response déclenché par le FIM. Tout est automatisé :
 
-## Vérifier
-Après rechargement : `/var/ossec/bin/wazuh-logtest` pour tester une règle,
-et un fichier de test dans un dossier surveillé pour déclencher YARA.
+**Playbook Ansible (flotte ANSSI)** — `deploy/sentinel-yara/` :
+```bash
+syndrakon deploy-kit --out deploy/sentinel-yara/kit     # (re)génère le kit
+cd deploy/sentinel-yara/ansible
+ansible-playbook -i inventory.ini site.yml
+```
+Il installe YARA + jq, dépose `syndrakon.yar` et `yara.sh` sur chaque agent,
+pose les décodeurs/règles YARA + la commande active-response sur le manager,
+et active le FIM temps réel via la config partagée du groupe.
+
+**Manuel (un agent)** :
+```bash
+cp syndrakon.yar /var/ossec/active-response/bin/yara/rules/syndrakon.yar
+cp yara.sh       /var/ossec/active-response/bin/yara.sh && chmod 750 /var/ossec/active-response/bin/yara.sh
+# Manager : poser les décodeurs/règles YARA + MANAGER_OSSEC_SNIPPET dans ossec.conf.
+```
+
+## Vérifier (automatisé)
+- `deploy/sentinel-yara/verify_sentinel.sh` — dit, en une passe, ce qui est
+  chargé et ce qui manque (manager **et** agent, auto-détecté).
+- `deploy/sentinel-yara/eicar_test.sh` — dépose un fichier EICAR inoffensif dans
+  le dossier surveillé, attend l'active-response et confirme l'alerte YARA.
+- Manuel : `/var/ossec/bin/wazuh-logtest` pour une règle de logs.
 """
 
 
