@@ -32,10 +32,16 @@ Le playbook consomme ces artefacts (déjà copiés dans les rôles).
 ```bash
 cd deploy/sentinel-yara/ansible
 cp inventory.ini.example inventory.ini   # renseignez vos hôtes + user SSH
-ansible -i inventory.ini sentinel_fleet -m ping   # test de connectivité (optionnel)
-ansible-playbook -i inventory.ini site.yml
-# Auth SSH par mot de passe ? ajoutez : --ask-pass --ask-become-pass
-# (et installez sshpass : sudo apt install -y sshpass)
+
+# Accès SSH (une fois) : installez votre clé sur chaque hôte —
+ssh-copy-id root@10.188.88.71
+# …sinon, à chaque exécution : --ask-pass --ask-become-pass
+# (au préalable : sudo apt install -y sshpass)
+
+ansible sentinel_fleet -m ping           # doit répondre « pong »
+ansible-playbook site.yml                 # inventory.ini pris par défaut (ansible.cfg)
+# Manager seul (si pas encore d'agents) :
+ansible-playbook site.yml --limit sentinel_manager
 ```
 
 Le playbook installe aussi `syndrakon-verify` et `syndrakon-eicar` dans
