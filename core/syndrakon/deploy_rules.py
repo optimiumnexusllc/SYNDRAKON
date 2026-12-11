@@ -151,22 +151,31 @@ YARA_ALERT_RULES_XML = """<!-- SYNDRAKON — règles d'alerte YARA pour SENTINEL
 
 # Bloc à ajouter à l'ossec.conf DU MANAGER : commande + active-response.
 # Déclenché par les règles FIM 550 (modif) et 554 (ajout).
-MANAGER_OSSEC_SNIPPET = """<!-- SYNDRAKON — active-response YARA (à ajouter dans l'ossec.conf du manager) -->
-<ossec_config>
-  <command>
-    <name>syndrakon_yara</name>
-    <executable>yara.sh</executable>
-    <extra_args>-yara_path /usr/bin -yara_rules /var/ossec/active-response/bin/yara/rules/syndrakon.yar</extra_args>
-    <timeout_allowed>no</timeout_allowed>
-  </command>
-
-  <active-response>
-    <command>syndrakon_yara</command>
-    <location>local</location>
-    <rules_id>550,554</rules_id>
-  </active-response>
-</ossec_config>
+# Éléments command + active-response SEULS (sans enveloppe <ossec_config>).
+# C'est cette forme que le playbook insère DANS le <ossec_config> existant
+# (avant </ossec_config>), pour ne pas créer de bloc <ossec_config> imbriqué.
+MANAGER_AR_INNER = """<command>
+  <name>syndrakon_yara</name>
+  <executable>yara.sh</executable>
+  <extra_args>-yara_path /usr/bin -yara_rules /var/ossec/active-response/bin/yara/rules/syndrakon.yar</extra_args>
+  <timeout_allowed>no</timeout_allowed>
+</command>
+<active-response>
+  <command>syndrakon_yara</command>
+  <location>local</location>
+  <rules_id>550,554</rules_id>
+</active-response>
 """
+
+# Version enveloppée, pour un AJOUT MANUEL à la FIN de l'ossec.conf (nouveau
+# bloc <ossec_config> de premier niveau — Wazuh en accepte plusieurs).
+MANAGER_OSSEC_SNIPPET = (
+    "<!-- SYNDRAKON — active-response YARA : AJOUTER CE BLOC À LA FIN de "
+    "l'ossec.conf du manager (nouveau <ossec_config>, jamais imbriqué) -->\n"
+    "<ossec_config>\n"
+    + "".join("  " + line + "\n" for line in MANAGER_AR_INNER.rstrip("\n").splitlines())
+    + "</ossec_config>\n"
+)
 
 # Bloc FIM pour la config partagée des agents (agent.conf du groupe).
 # {MON_DIR} est remplacé par le dossier surveillé (Ansible : fim_directory).
@@ -210,6 +219,7 @@ def yara_integration_kit(mon_dir: str = "/var/malware-test") -> dict[str, str]:
         "0910-syndrakon_yara_decoders.xml": YARA_DECODERS_XML,
         "0999-syndrakon_yara_rules.xml": YARA_ALERT_RULES_XML,
         "manager-ossec-snippet.xml": MANAGER_OSSEC_SNIPPET,
+        "manager-ar-inner.xml": MANAGER_AR_INNER,
         "agent-fim-snippet.xml": AGENT_FIM_SNIPPET.replace("{MON_DIR}", mon_dir),
     }
 

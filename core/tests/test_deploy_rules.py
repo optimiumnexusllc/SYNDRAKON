@@ -71,4 +71,8 @@ def test_yara_integration_kit_wellformed_and_templated():
 def test_full_kit_merges_logs_and_yara():
     k = full_kit()
     assert "0999-syndrakon_rules.xml" in k and "yara.sh" in k
-    assert len(k) == 9
+    assert "manager-ar-inner.xml" in k
+    # L'inner ne doit PAS contenir d'enveloppe <ossec_config> (anti-imbrication).
+    assert "<ossec_config>" not in k["manager-ar-inner.xml"]
+    assert "<ossec_config>" in k["manager-ossec-snippet.xml"]
+    assert len(k) == 10

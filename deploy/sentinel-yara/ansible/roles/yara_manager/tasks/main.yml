@@ -29,12 +29,14 @@
     mode: "0660"
   notify: restart sentinel manager
 
-- name: Déclarer la commande + l'active-response YARA (ossec.conf)
+- name: Déclarer la commande + l'active-response YARA (dans l'ossec_config existant)
   ansible.builtin.blockinfile:
     path: "{{ ossec_dir }}/etc/ossec.conf"
     marker: "<!-- {mark} SYNDRAKON YARA active-response -->"
     insertbefore: "</ossec_config>"
-    block: "{{ lookup('file', role_path + '/files/manager-ossec-snippet.xml') }}"
+    # Éléments SEULS (pas d'enveloppe <ossec_config> → pas d'imbrication).
+    # Répare aussi en place une version antérieure qui aurait imbriqué un bloc.
+    block: "{{ lookup('file', role_path + '/files/manager-ar-inner.xml') }}"
   notify: restart sentinel manager
 
 - name: S'assurer que la config partagée du groupe existe
