@@ -35,7 +35,7 @@ if [ "$is_manager" = 1 ]; then
   else
     miss "bloc FIM ($FIM_DIR) absent de la config partagée (etc/shared/<groupe>/agent.conf)"
   fi
-  if "$OSSEC/bin/wazuh-logtest" -t >/dev/null 2>&1; then ok "configuration chargée sans erreur (wazuh-logtest -t)"; else warn "wazuh-logtest -t a signalé un souci — voir $OSSEC/logs/ossec.log"; fi
+  if [ -x "$OSSEC/bin/wazuh-analysisd" ] && "$OSSEC/bin/wazuh-analysisd" -t >/dev/null 2>&1; then ok "configuration valide (wazuh-analysisd -t)"; else warn "wazuh-analysisd -t a signalé une erreur — voir $OSSEC/logs/ossec.log"; fi
   echo
 fi
 

@@ -62,9 +62,9 @@
       </agent_config>
   notify: restart sentinel manager
 
-- name: Vérifier la validité de la configuration (wazuh-logtest -t si présent)
-  ansible.builtin.command: "{{ ossec_dir }}/bin/wazuh-logtest -t"
-  register: logtest
+- name: Vérifier la validité de la configuration (wazuh-analysisd -t)
+  ansible.builtin.command: "{{ ossec_dir }}/bin/wazuh-analysisd -t"
+  register: analysisd_test
   changed_when: false
   failed_when: false
 

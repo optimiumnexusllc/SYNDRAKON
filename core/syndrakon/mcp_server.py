@@ -58,7 +58,7 @@ class MCPServer:
         if method == "initialize":
             return self._ok(mid, {
                 "protocolVersion": PROTO,
-                "serverInfo": {"name": "SYNDRAKON", "version": "0.63.0"},
+                "serverInfo": {"name": "SYNDRAKON", "version": "0.64.0"},
                 "capabilities": {"tools": {}},
             })
         if method == "notifications/initialized":
