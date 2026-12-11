@@ -69,8 +69,13 @@ fichier à éditer.
       -e ansible_host="$(./find-sentinel.sh)"
   ```
   Après ce premier déploiement, `avahi` est actif et le nom `.local` résout seul.
-- Besoin d'un scan réseau ? `find-sentinel.sh` cherche le port API Wazuh (55000) ;
-  ajustez le sous-réseau avec `SENTINEL_CIDR=10.188.88.0/24 ./find-sentinel.sh`.
+- `find-sentinel.sh` détecte seul les sous-réseaux de la machine et cherche la
+  signature Wazuh (ports 1514/1515/55000). Forcer un réseau :
+  `SENTINEL_CIDR=192.168.1.0/24 ./find-sentinel.sh`.
+- Vous connaissez déjà l'IP (celle du dashboard) ? donnez-la directement :
+  `SENTINEL_HOST=<ip> ./find-sentinel.sh`, ou `MGR=<ip>` dans le runbook.
+  Après ce premier déploiement, `avahi` prend le relais et le nom `.local`
+  résout seul, quelle que soit l'IP suivante.
 
 ## 3. Vérifier ce qui est chargé
 
